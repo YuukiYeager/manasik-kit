@@ -1,0 +1,278 @@
+export interface DzikirItem {
+  id: string;
+  time: "pagi-petang" | "pagi" | "petang";
+  title: string;
+  repeat: number;
+  arabic: string;
+  latin: string;
+  translation: string;
+}
+
+export const DZIKIR_PAGI_PETANG: DzikirItem[] = [
+  {
+    id: "dz-kursi",
+    time: "pagi-petang",
+    title: "Ayat Kursi (QS. Al-Baqarah: 255)",
+    repeat: 1,
+    arabic:
+      "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ",
+    latin:
+      "Allaahu laa ilaaha illaa huwal hayyul qayyuum, laa ta'khudzuhu sinatuw wa laa nauum...",
+    translation:
+      "Allah, tidak ada Tuhan melainkan Dia Yang Hidup kekal lagi terus menerus mengurus makhluk-Nya; tidak mengantuk dan tidak tidur... (Penjaga diri hingga pagi/petang).",
+  },
+  {
+    id: "dz-sayyidul",
+    time: "pagi-petang",
+    title: "Sayyidul Istighfar",
+    repeat: 1,
+    arabic:
+      "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ",
+    latin:
+      "Allaahumma anta rabbii laa ilaaha illaa anta, khalaqtanii wa anaa 'abduka, wa anaa 'alaa 'ahdika wa wa'dika mastatha'tu, a'uudzu bika min syarri maa shana'tu, abuu-u laka bini'matika 'alayya wa abuu-u bidzanbii faghfirlii fa-innahu laa yaghfirudz-dzunuuba illaa anta.",
+    translation:
+      "Ya Allah, Engkaulah Tuhanku, tiada Tuhan selain Engkau. Engkau menciptakanku dan aku adalah hamba-Mu... ampunilah aku, sungguh tiada yang mengampuni dosa selain Engkau.",
+  },
+  {
+    id: "dz-keselamatan",
+    time: "pagi-petang",
+    title: "Doa Perlindungan dari Bahaya & Penyakit",
+    repeat: 3,
+    arabic:
+      "بِسْمِ اللهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ",
+    latin:
+      "Bismillaahil-ladzii laa yadhurru ma'asmihi syai-un fil ardhi wa laa fis-samaa-i wa huwas-samii'ul 'aliim.",
+    translation:
+      "Dengan nama Allah yang bersama nama-Nya tidak ada sesuatu pun di bumi maupun di langit yang dapat membahayakan, dan Dia Maha Mendengar lagi Maha Mengetahui.",
+  },
+  {
+    id: "dz-afiyah",
+    time: "pagi-petang",
+    title: "Doa Kesehatan Badan & Pendengaran",
+    repeat: 3,
+    arabic:
+      "اللَّهُمَّ عَافِنِي فِي بَدَنِي، اللَّهُمَّ عَافِنِي فِي سَمْعِي، اللَّهُمَّ عَافِنِي فِي بَصَرِي، لَا إِلَهَ إِلَّا أَنْتَ",
+    latin:
+      "Allaahumma 'aafinii fii badanii, Allaahumma 'aafinii fii sam'ii, Allaahumma 'aafinii fii basharii, laa ilaaha illaa anta.",
+    translation:
+      "Ya Allah, sehatkanlah badanku, sehatkanlah pendengaranku, sehatkanlah penglihatanku. Tiada Tuhan yang berhak disembah selain Engkau.",
+  },
+  {
+    id: "dz-tasbih",
+    time: "pagi-petang",
+    title: "Tasbih & Tahmid 100x",
+    repeat: 100,
+    arabic: "سُبْحَانَ اللهِ وَبِحَمْدِهِ",
+    latin: "Subhaanallaahi wa bihamdih",
+    translation: "Mahasuci Allah dan segala puji bagi-Nya.",
+  },
+  {
+    id: "dz-shalawat",
+    time: "pagi-petang",
+    title: "Shalawat Nabi ﷺ",
+    repeat: 10,
+    arabic: "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
+    latin: "Allaahumma shalli wa sallim 'alaa nabiyyinaa Muhammad",
+    translation:
+      "Ya Allah, limpahkanlah shalawat dan salam kepada Nabi kami Muhammad ﷺ.",
+  },
+];
+
+export const SHOLAT_JENAZAH_STEPS = [
+  {
+    takbir: "Takbir ke-1",
+    title: "Membaca Surat Al-Fatihah",
+    arabic: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ۝ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ ...",
+    latin: "Membaca Surat Al-Fatihah secara sirr (pelan) sampai selesai.",
+    note: "Jika imam langsung mengangkat tangan usai sholat fardhu, dengarkan panggilan Muadzin: 'Ash-shalaatu 'alal amwaat' (banyak jenazah), 'al-mayyit' (laki-laki), 'al-mayyitah' (perempuan), atau 'ath-thifl' (anak-anak).",
+  },
+  {
+    takbir: "Takbir ke-2",
+    title: "Membaca Shalawat Ibrahimiyah",
+    arabic:
+      "اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ، كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ",
+    latin:
+      "Allaahumma shalli 'alaa Muhammad wa 'alaa aali Muhammad, kamaa shallaita 'alaa Ibraahiim wa 'alaa aali Ibraahiim innaka hamiidum majiid...",
+    note: "Sama seperti bacaan shalawat pada tasyahud akhir sholat.",
+  },
+  {
+    takbir: "Takbir ke-3",
+    title: "Doa Khusus untuk Jenazah",
+    arabic:
+      "اللَّهُمَّ اغْفِرْ لَهُمْ وَارْحَمْهُمْ وَعَافِهِمْ وَاعْفُ عَنْهُمْ (للأموات) • لَهُ (laki-laki) • لَهَا (perempuan)",
+    latin:
+      "Allaahummagh-fir lahum warhamhum wa 'aafihim wa'fu 'anhum (untuk banyak jenazah). Ganti 'hum' jadi 'hu' (1 laki-laki) atau 'haa' (1 perempuan).",
+    note: "Untuk anak-anak: 'Allaahummaj-'alhu lanaa farathan wa salafan wa ajraa' (Ya Allah, jadikanlah ia pembuka jalan dan pahala bagi kedua orang tuanya).",
+  },
+  {
+    takbir: "Takbir ke-4",
+    title: "Doa Singkat lalu Salam",
+    arabic:
+      "اللَّهُمَّ لَا تَحْرِمْنَا أَجْرَهُمْ وَلَا تَفْتِنَّا بَعْدَهُمْ وَاغْفِرْ لَنَا وَلَهُمْ — السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ",
+    latin:
+      "Allaahumma laa tahrimnaa ajrahum wa laa taftinnaa ba'dahum waghfir lanaa wa lahum — lalu salam ke kanan (dan kiri).",
+    note: "Di Masjidil Haram & Masjid Nabawi, imam biasanya hanya mengucapkan 1 kali salam ke kanan.",
+  },
+];
+
+export const MUSAFIR_AIRPLANE_GUIDE = [
+  {
+    title: "1. Aturan Jamak & Qashar Musafir",
+    points: [
+      "Qashar: Meringkas sholat 4 rakaat (Dzuhur, Ashar, Isya) menjadi 2 rakaat. Subuh (2) dan Maghrib (3) tetap tidak diqashar.",
+      "Jamak Taqdim: Menggabungkan Dzuhur + Ashar di waktu Dzuhur, atau Maghrib + Isya di waktu Maghrib.",
+      "Jamak Ta'khir: Menggabungkan di waktu sholat kedua (mis. saat masih di pesawat/bus).",
+      "Selama di Makkah/Madinah jika bermukim lebih dari 4 hari (pendapat jumhur), sholat disempurnakan seperti biasa (apalagi berjamaah di Masjidil Haram & Nabawi).",
+    ],
+  },
+  {
+    title: "2. Cara Tayamum di Kursi Pesawat",
+    points: [
+      "Boleh berwudhu ringan di toilet pesawat (usahakan tidak membasahi lantai), atau bertayamum jika air terbatas / antrean panjang / kondisi lansia sulit berdiri.",
+      "Tepukkan kedua telapak tangan sekali ke sandaran kursi depan atau dinding kabin yang bersih.",
+      "Usapkan kedua telapak tangan ke seluruh wajah sekali, lalu usapkan punggung telapak tangan kanan dan kiri.",
+    ],
+  },
+  {
+    title: "3. Tata Cara Sholat di Pesawat",
+    points: [
+      "Sholatlah sambil duduk di kursi jika tidak ada ruang berdiri/musholla pesawat dan lampu sabuk pengaman menyala.",
+      "Usahakan menghadap arah kiblat saat takbiratul ihram (lihat layar peta penerbangan ke arah Makkah); jika pesawat berbelok, tetap lanjutkan sholat.",
+      "Rukuk dengan menundukkan badan sedikit, dan sujud dengan menundukkan badan lebih rendah daripada rukuk.",
+    ],
+  },
+];
+
+export const RAUDHAH_BAQI_GUIDE = {
+  raudhahTips: [
+    "Wajib memiliki izin masuk (Tasreh) melalui aplikasi Nusuk atau jadwal rombongan resmi travel.",
+    "Datanglah 30–45 menit sebelum jam di izin Nusuk ke titik kumpul pelataran selatan/timur sesuai petunjuk petugas.",
+    "Fokuskan waktu yang singkat (biasanya 10–15 menit) untuk sholat sunnah 2 rakaat dan berdoa khusyuk; hindari sibuk berfoto atau mendorong jamaah lain.",
+    "Diperbolehkan membawa tas kecil & HP dalam mode senyap.",
+  ],
+  baqiGreeting: {
+    arabic:
+      "السَّلَامُ عَلَيْكُمْ دَارَ قَوْمٍ مُؤْمِنِينَ، وَإِنَّا إِنْ شَاءَ اللهُ بِكُمْ لَاحِقُونَ، اللَّهُمَّ اغْفِرْ لِأَهْلِ بَقِيعِ الْغَرْقَدِ",
+    latin:
+      "Assalaamu 'alaikum daara qaumin mu'miniin, wa innaa insyaa Allaahu bikum laahiquun. Allaahummagh-fir li-ahli Baqii'il Gharqad.",
+    meaning:
+      "Keselamatan atas kalian wahai penghuni negeri kaum mukminin, dan kami insya Allah akan menyusul kalian. Ya Allah, ampunilah penghuni pemakaman Baqi' Al-Gharqad.",
+  },
+};
+
+export interface QuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export const MANASIK_QUIZ: QuizQuestion[] = [
+  {
+    id: "q1",
+    question: "Urutan Rukun Umroh yang benar adalah...",
+    options: [
+      "Ihram/Niat → Tawaf → Sa'i → Tahallul",
+      "Tawaf → Ihram → Sa'i → Tahallul",
+      "Sa'i → Tawaf → Ihram → Tahallul",
+      "Ihram → Sa'i → Tawaf → Wukuf",
+    ],
+    correctIndex: 0,
+    explanation:
+      "Rukun Umroh berurutan: Ihram (niat dari Miqat), Tawaf 7 putaran, Sa'i 7 lintasan, Tahallul (potong rambut), dan Tertib.",
+  },
+  {
+    id: "q2",
+    question:
+      "Saat melakukan Tawaf mengelilingi Ka'bah, posisi Ka'bah harus berada di sebelah...",
+    options: ["Kanan kita", "Kiri kita", "Depan kita", "Belakang kita"],
+    correctIndex: 1,
+    explanation:
+      "Tawaf dilakukan berlawanan arah jarum jam dengan posisi Ka'bah selalu berada di sebelah KIRI tubuh kita.",
+  },
+  {
+    id: "q3",
+    question:
+      "Dalam ibadah Sa'i (7 lintasan), perjalanan dimulai dari bukit apa dan berakhir di bukit apa?",
+    options: [
+      "Dimulai Marwah, berakhir Shafa",
+      "Dimulai Shafa, berakhir Shafa",
+      "Dimulai Shafa, berakhir Marwah",
+      "Bebas dari mana saja",
+    ],
+    correctIndex: 2,
+    explanation:
+      "Sa'i dimulai dari Bukit Shafa (hitungan 1 menuju Marwah) dan berakhir di Bukit Marwah pada hitungan ke-7.",
+  },
+  {
+    id: "q4",
+    question:
+      "Manakah yang TERMASUK larangan khusus bagi jamaah WANITA saat sedang Ihram?",
+    options: [
+      "Memakai sandal tertutup",
+      "Memakai pakaian berjahit",
+      "Memakai cadar/niqab dan sarung tangan",
+      "Memakai jilbab menutup kepala",
+    ],
+    correctIndex: 2,
+    explanation:
+      "Wanita boleh memakai pakaian berjahit biasa yang menutup aurat, namun dilarang memakai cadar (niqab) dan sarung tangan saat Ihram.",
+  },
+  {
+    id: "q5",
+    question:
+      "Puncak ibadah Haji yang wajib dihadiri pada tanggal 9 Dzulhijjah adalah...",
+    options: [
+      "Mabit di Mina",
+      "Wukuf di Padang Arafah",
+      "Tawaf Wada'",
+      "Lempar Jumrah Ula",
+    ],
+    correctIndex: 1,
+    explanation:
+      "Rasulullah ﷺ bersabda 'Al-Hajju Arafah' (Haji adalah Wukuf di Arafah) pada 9 Dzulhijjah mulai tergelincir matahari.",
+  },
+  {
+    id: "q6",
+    question:
+      "Jamaah Indonesia gelombang 1 yang berangkat dari Madinah menuju Makkah mengambil Miqat di...",
+    options: [
+      "Tan'im",
+      "Yalamlam",
+      "Dzulhulaifah (Bir Ali)",
+      "Dzat Irq",
+    ],
+    correctIndex: 2,
+    explanation:
+      "Bir Ali (Dzulhulaifah) adalah Miqat bagi penduduk Madinah dan jamaah yang datang dari arah Madinah.",
+  },
+  {
+    id: "q7",
+    question:
+      "Doa yang paling dianjurkan dibaca antara Rukun Yamani dan Hajar Aswad di setiap putaran Tawaf adalah...",
+    options: [
+      "Talbiyah",
+      "Rabbanaa aatinaa fid-dunyaa hasanah (Doa Sapu Jagat)",
+      "Doa Qunut",
+      "Doa Masuk Masjid",
+    ],
+    correctIndex: 1,
+    explanation:
+      "Rasulullah ﷺ mencontohkan membaca doa Sapu Jagat (QS. Al-Baqarah: 201) setiap melintas antara Rukun Yamani dan Hajar Aswad.",
+  },
+  {
+    id: "q8",
+    question:
+      "Jika seseorang tidak sengaja/LUPA memakai parfum atau menutup kepala saat Ihram, apa yang harus dilakukan?",
+    options: [
+      "Langsung batal umrohnya dan harus pulang",
+      "Segera bersihkan/lepaskan saat ingat, dan menurut pendapat kuat tidak terkena dam",
+      "Harus mengulang tawaf dari awal",
+      "Wajib menyembelih 1 ekor unta",
+    ],
+    correctIndex: 1,
+    explanation:
+      "Jika benar-benar lupa atau tidak tahu, segera hentikan/lepaskan larangan tersebut saat ingat; tidak berdosa dan menurut pendapat kuat tidak wajib membayar dam.",
+  },
+];

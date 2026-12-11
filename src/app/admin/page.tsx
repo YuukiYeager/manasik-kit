@@ -7,6 +7,7 @@ import {
   BatteryLow,
   Battery,
   Building2,
+  Bus,
   Check,
   CheckCircle2,
   Copy,
@@ -19,6 +20,7 @@ import {
   MessageCircle,
   Navigation,
   QrCode,
+  Radar,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -29,6 +31,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import QrCodeBox from "@/components/QrCodeBox";
+import { formatDistance, haversineDistanceMeters } from "@/lib/geo";
 import type { PilgrimLocation, TrackingSnapshot } from "@/types/tracking";
 import type { GroupAnnouncement } from "@/lib/announcements-store";
 
@@ -146,9 +149,13 @@ export default function AdminPage() {
 
   // Admin panels
   const [activePanel, setActivePanel] = useState<
-    "none" | "meeting" | "qr" | "announcements"
+    "none" | "meeting" | "qr" | "announcements" | "bus"
   >("none");
   const [meetingMsg, setMeetingMsg] = useState<string>("");
+
+  // Geofence radius in meters (0 = off) & Bus roll-call checked IDs
+  const [geofenceMeters, setGeofenceMeters] = useState<number>(600);
+  const [boardedIds, setBoardedIds] = useState<string[]>([]);
 
   // QR Group Join builder
   const [qrGroup, setQrGroup] = useState("KLOTER-12");
@@ -425,13 +432,30 @@ export default function AdminPage() {
   const isLowBattery = (p: PilgrimLocation) =>
     typeof p.batteryLevel === "number" && p.batteryLevel < 20;
   const isStaleSignal = (p: PilgrimLocation) => getMinutesSince(p.updatedAt) >= 30;
+  const getDistanceFromMeeting = (p: PilgrimLocation): number | null => {
+    if (!snapshot?.meetingPoint) return null;
+    return haversineDistanceMeters(
+      p.lat,
+      p.lng,
+      snapshot.meetingPoint.lat,
+      snapshot.meetingPoint.lng
+    );
+  };
+  const isOutsideGeofence = (p: PilgrimLocation) => {
+    if (geofenceMeters <= 0) return false;
+    const d = getDistanceFromMeeting(p);
+    return d !== null && d > geofenceMeters;
+  };
   const warnPilgrims = pilgrims.filter(
-    (p) => isLowBattery(p) || isStaleSignal(p)
+    (p) => isLowBattery(p) || isStaleSignal(p) || isOutsideGeofence(p)
   );
 
   const filteredPilgrims = pilgrims.filter((p) => {
     if (statusFilter === "sos" && p.status !== "sos") return false;
-    if (statusFilter === "warn" && !(isLowBattery(p) || isStaleSignal(p)))
+    if (
+      statusFilter === "warn" &&
+      !(isLowBattery(p) || isStaleSignal(p) || isOutsideGeofence(p))
+    )
       return false;
     if (statusFilter === "normal" && p.status === "sos") return false;
     const q = searchQuery.trim().toLowerCase();
@@ -503,11 +527,12 @@ export default function AdminPage() {
       </div>
 
       {/* Admin Action Toolbar */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {[
           { id: "meeting", label: "Atur Titik Kumpul", icon: MapPin },
           { id: "qr", label: "QR Gabung Rombongan", icon: QrCode },
-          { id: "announcements", label: "Kirim Pengumuman & Jadwal", icon: Megaphone },
+          { id: "announcements", label: "Pengumuman & Jadwal", icon: Megaphone },
+          { id: "bus", label: "Absensi Bus & Kamar", icon: Bus },
         ].map((btn) => {
           const Icon = btn.icon;
           const active = activePanel === btn.id;
@@ -519,10 +544,10 @@ export default function AdminPage() {
                 setActivePanel(
                   active
                     ? "none"
-                    : (btn.id as "meeting" | "qr" | "announcements")
+                    : (btn.id as "meeting" | "qr" | "announcements" | "bus")
                 )
               }
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-colors cursor-pointer ${
                 active
                   ? "bg-[#0b4f3a] text-white border-[#0b4f3a]"
                   : "bg-white text-[#17231e] border-[#e5e0d5] hover:border-[#0b4f3a]"
@@ -533,7 +558,113 @@ export default function AdminPage() {
             </button>
           );
         })}
+
+        {/* Geofence Safe Radius Selector */}
+        <div className="ml-auto inline-flex items-center gap-1.5 bg-white border border-[#e5e0d5] px-3 py-2 rounded-xl text-xs">
+          <Radar className="w-4 h-4 text-[#0b4f3a]" />
+          <span className="font-bold text-[#52635c]">Geofence Aman:</span>
+          <select
+            aria-label="Radius Geofence Zona Aman"
+            value={geofenceMeters}
+            onChange={(e) => setGeofenceMeters(Number(e.target.value))}
+            className="font-bold text-[#0b4f3a] bg-transparent focus:outline-none"
+          >
+            <option value={0}>Off</option>
+            <option value={300}>300 m</option>
+            <option value={600}>600 m</option>
+            <option value={1000}>1 km</option>
+            <option value={2000}>2 km</option>
+          </select>
+        </div>
       </div>
+
+      {/* PANEL: ABSENSI BUS DIGITAL & DIREKTORI KAMAR */}
+      {activePanel === "bus" ? (
+        <div className="bg-white border border-[#e5e0d5] rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                <Bus className="w-5 h-5 text-[#0b4f3a]" />
+                Absensi Naik Bus (Roll-Call) &amp; Direktori Kamar Hotel
+              </h3>
+              <p className="text-xs text-[#52635c]">
+                Sudah di bus:{" "}
+                <strong className="text-[#0b4f3a]">
+                  {pilgrims.filter((p) => boardedIds.includes(p.id)).length} /{" "}
+                  {pilgrims.length} jamaah
+                </strong>
+                {pilgrims.length -
+                  pilgrims.filter((p) => boardedIds.includes(p.id)).length >
+                0
+                  ? ` • Belum naik: ${pilgrims
+                      .filter((p) => !boardedIds.includes(p.id))
+                      .map((p) => p.name)
+                      .join(", ")}`
+                  : " • Semua jamaah sudah lengkap di bus!"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBoardedIds([])}
+              className="px-3 py-1.5 rounded-xl bg-[#faf8f3] border border-[#e5e0d5] text-xs font-bold cursor-pointer"
+            >
+              Reset Absensi
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs sm:text-sm text-left border-collapse min-w-[520px]">
+              <thead>
+                <tr className="border-b border-[#e5e0d5] text-[#52635c]">
+                  <th className="py-2 pr-2 font-bold">Naik Bus</th>
+                  <th className="py-2 px-2 font-bold">Nama Jamaah</th>
+                  <th className="py-2 px-2 font-bold">Kloter / Kamar</th>
+                  <th className="py-2 px-2 font-bold">Hotel</th>
+                  <th className="py-2 pl-2 font-bold">Posisi Terakhir</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f0ece3]">
+                {pilgrims.map((p) => {
+                  const boarded = boardedIds.includes(p.id);
+                  return (
+                    <tr
+                      key={`bus-${p.id}`}
+                      className={boarded ? "bg-emerald-50/60" : ""}
+                    >
+                      <td className="py-2.5 pr-2">
+                        <input
+                          type="checkbox"
+                          checked={boarded}
+                          onChange={() =>
+                            setBoardedIds((prev) =>
+                              prev.includes(p.id)
+                                ? prev.filter((x) => x !== p.id)
+                                : [...prev, p.id]
+                            )
+                          }
+                          className="w-5 h-5 accent-[#0b4f3a] cursor-pointer"
+                        />
+                      </td>
+                      <td className="py-2.5 px-2 font-bold text-[#17231e]">
+                        {p.name}
+                      </td>
+                      <td className="py-2.5 px-2 font-mono text-xs text-[#0b4f3a]">
+                        {p.kloter || p.groupCode}
+                      </td>
+                      <td className="py-2.5 px-2 text-[#52635c]">
+                        {p.hotel || "-"}
+                      </td>
+                      <td className="py-2.5 pl-2 text-xs text-[#52635c]">
+                        {p.building} ({p.floor})
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
 
       {/* PANEL: MEETING POINT */}
       {activePanel === "meeting" ? (
@@ -888,6 +1019,8 @@ export default function AdminPage() {
             const isSos = p.status === "sos";
             const lowBat = isLowBattery(p);
             const stale = isStaleSignal(p);
+            const distFromMp = getDistanceFromMeeting(p);
+            const outOfZone = isOutsideGeofence(p);
             const isSelected = selectedId === p.id;
             const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
             const waPhone = (p.phone || "").replace(/[^0-9]/g, "");
@@ -920,6 +1053,12 @@ export default function AdminPage() {
                       {stale ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-800">
                           <WifiOff className="w-3 h-3" /> Sinyal &gt;30m
+                        </span>
+                      ) : null}
+                      {outOfZone && distFromMp !== null ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-800">
+                          <Radar className="w-3 h-3" /> Keluar Zona (
+                          {formatDistance(distFromMp)})
                         </span>
                       ) : null}
                     </div>

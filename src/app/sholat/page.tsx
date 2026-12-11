@@ -190,6 +190,10 @@ export default function SholatPage() {
 
   const hijri = formatHijriDate(now, location.timeZone);
   let clockNow = "--:--:--";
+  let saudiClock = "--:--";
+  let wibClock = "--:--";
+  let dhuhaRange = "--:-- – --:--";
+  let tahajudStart = "--:--";
   try {
     clockNow = new Intl.DateTimeFormat("id-ID", {
       hour: "2-digit",
@@ -198,6 +202,47 @@ export default function SholatPage() {
       hour12: false,
       timeZone: location.timeZone,
     }).format(now);
+
+    const hmFmt = new Intl.DateTimeFormat("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: location.timeZone,
+    });
+    saudiClock = new Intl.DateTimeFormat("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "Asia/Riyadh",
+    }).format(now);
+    wibClock = new Intl.DateTimeFormat("id-ID", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: "Asia/Jakarta",
+    }).format(now);
+
+    const sunrise = schedule.items.find((i) => i.key === "sunrise")?.time;
+    const dhuhr = schedule.items.find((i) => i.key === "dhuhr")?.time;
+    const maghrib = schedule.items.find((i) => i.key === "maghrib")?.time;
+    const fajr = schedule.items.find((i) => i.key === "fajr")?.time;
+
+    if (sunrise && dhuhr) {
+      const dhuhaStart = new Date(sunrise.getTime() + 15 * 60 * 1000);
+      const dhuhaEnd = new Date(dhuhr.getTime() - 10 * 60 * 1000);
+      dhuhaRange = `${hmFmt.format(dhuhaStart)} – ${hmFmt.format(dhuhaEnd)}`;
+    }
+    if (maghrib && fajr) {
+      const nextFajrMs =
+        fajr.getTime() <= maghrib.getTime()
+          ? fajr.getTime() + 24 * 60 * 60 * 1000
+          : fajr.getTime();
+      const nightDuration = nextFajrMs - maghrib.getTime();
+      const lastThirdStart = new Date(
+        maghrib.getTime() + Math.round((nightDuration * 2) / 3)
+      );
+      tahajudStart = hmFmt.format(lastThirdStart);
+    }
   } catch {
     clockNow = now.toLocaleTimeString("id-ID");
   }
@@ -434,6 +479,49 @@ export default function SholatPage() {
             </div>
           );
         })}
+      </div>
+
+      {/* Tahajud, Dhuha & Dual Clock Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="bg-white rounded-2xl border border-[#e5e0d5] p-4">
+          <p className="text-xs font-bold text-[#8a6518]">
+            Sepertiga Malam (Tahajud)
+          </p>
+          <p className="text-xl font-mono font-extrabold text-[#0b4f3a] mt-1">
+            Mulai {tahajudStart}
+          </p>
+          <p className="text-[11px] text-[#52635c] mt-0.5">
+            Waktu paling mustajab untuk Tahajud hingga menjelang Subuh.
+          </p>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#e5e0d5] p-4">
+          <p className="text-xs font-bold text-[#0b4f3a]">Waktu Sholat Dhuha</p>
+          <p className="text-xl font-mono font-extrabold text-[#17231e] mt-1">
+            {dhuhaRange}
+          </p>
+          <p className="text-[11px] text-[#52635c] mt-0.5">
+            15 menit setelah Syuruq hingga 10 menit sebelum Dzuhur.
+          </p>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#e5e0d5] p-4">
+          <p className="text-xs font-bold text-[#52635c]">
+            Jam Ganda (Saudi ↔ WIB)
+          </p>
+          <div className="flex items-baseline gap-3 mt-1 font-mono">
+            <span className="text-lg font-extrabold text-[#0b4f3a]">
+              {saudiClock} WAS
+            </span>
+            <span className="text-xs text-[#52635c]">|</span>
+            <span className="text-lg font-extrabold text-[#8a6518]">
+              {wibClock} WIB
+            </span>
+          </div>
+          <p className="text-[11px] text-[#52635c] mt-0.5">
+            Selisih WIB +4 jam dari Waktu Arab Saudi.
+          </p>
+        </div>
       </div>
 
       {/* Dedicated link card for checking another city */}

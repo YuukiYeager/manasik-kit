@@ -25,7 +25,7 @@ import {
   formatDistance,
   haversineDistanceMeters,
 } from "@/lib/geo";
-import type { MeetingPoint, PilgrimStatus } from "@/types/tracking";
+import type { MeetingPoint, PilgrimLocation, PilgrimStatus } from "@/types/tracking";
 
 interface PilgrimProfile {
   id: string;
@@ -100,6 +100,8 @@ function LacakContent() {
     message: string;
   } | null>(null);
   const [meetingPoint, setMeetingPoint] = useState<MeetingPoint | null>(null);
+  const [familyWatchOn, setFamilyWatchOn] = useState<boolean>(false);
+  const [familyMembers, setFamilyMembers] = useState<PilgrimLocation[]>([]);
 
   const autoSyncTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -363,6 +365,30 @@ function LacakContent() {
       if (autoSyncTimerRef.current) clearInterval(autoSyncTimerRef.current);
     };
   }, [autoSync, sendLocation, status]);
+
+  // Family Pairing live watch (monitor parents/spouse in same groupCode without Admin PIN)
+  useEffect(() => {
+    if (!familyWatchOn || !profile.groupCode.trim()) return;
+    let active = true;
+    const loadFamily = async () => {
+      try {
+        const res = await fetch(
+          `/api/tracking?groupCode=${encodeURIComponent(profile.groupCode.trim())}`,
+          { cache: "no-store" }
+        );
+        if (res.ok && active) {
+          const data = await res.json();
+          setFamilyMembers(data.pilgrims || []);
+        }
+      } catch {}
+    };
+    void loadFamily();
+    const timer = setInterval(() => void loadFamily(), 15000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [familyWatchOn, profile.groupCode]);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -852,6 +878,100 @@ function LacakContent() {
           </div>
         </div>
       </div>
+
+      {/* Mode Pairing Keluarga / Pantau Orang Tua & Pasangan */}
+      <section className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-base text-[#17231e]">
+              Mode Pairing Keluarga (Pantau Orang Tua / Pasangan)
+            </h2>
+            <p className="text-xs text-[#52635c]">
+              Pantau lokasi, gedung &amp; lantai anggota keluarga/rombongan yang
+              memakai Kode Rombongan sama (
+              <strong className="font-mono">{profile.groupCode || "KLOTER-12"}</strong>
+              ) tanpa perlu PIN Admin — sangat berguna saat terpisah area sholat
+              pria &amp; wanita.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFamilyWatchOn((v) => !v)}
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold shrink-0 cursor-pointer ${
+              familyWatchOn
+                ? "bg-[#0b4f3a] text-white"
+                : "bg-[#f6ecd2] text-[#7a5811]"
+            }`}
+          >
+            {familyWatchOn
+              ? "Mode Pantau Keluarga: AKTIF"
+              : "Aktifkan Pantau Keluarga"}
+          </button>
+        </div>
+
+        {familyWatchOn ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {familyMembers.length === 0 ? (
+              <p className="text-xs text-[#52635c] col-span-full">
+                Belum ada anggota lain dengan kode{" "}
+                <strong>{profile.groupCode}</strong>.
+              </p>
+            ) : (
+              familyMembers.map((m) => {
+                const dist = gps
+                  ? haversineDistanceMeters(gps.lat, gps.lng, m.lat, m.lng)
+                  : null;
+                return (
+                  <div
+                    key={m.id}
+                    className={`rounded-xl border p-3.5 space-y-1.5 ${
+                      m.status === "sos"
+                        ? "bg-red-50 border-red-300"
+                        : "bg-[#faf8f3] border-[#e5e0d5]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-sm text-[#17231e]">
+                        {m.name}
+                      </span>
+                      <span
+                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase ${
+                          m.status === "sos"
+                            ? "bg-red-600 text-white"
+                            : "bg-emerald-100 text-emerald-800"
+                        }`}
+                      >
+                        {m.status === "sos" ? "SOS" : "Aman"}
+                      </span>
+                    </div>
+                    <p className="text-xs font-semibold text-[#0b4f3a]">
+                      {m.building} • {m.floor}
+                    </p>
+                    {m.gateOrLandmark ? (
+                      <p className="text-[11px] text-[#52635c]">
+                        Patokan: {m.gateOrLandmark}
+                      </p>
+                    ) : null}
+                    {dist !== null ? (
+                      <p className="text-[11px] font-bold text-[#8a6518]">
+                        Jarak dari Anda: ± {formatDistance(dist)}
+                      </p>
+                    ) : null}
+                    <a
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#0b4f3a] underline pt-1"
+                    >
+                      <ExternalLink className="w-3 h-3" /> Rute ke Posisi Ini
+                    </a>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : null}
+      </section>
     </div>
   );
 }

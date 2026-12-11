@@ -5,15 +5,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
+  Briefcase,
   Clock,
   Compass,
   Globe2,
+  HeartHandshake,
   Home,
   Languages,
   MapPin,
   Menu,
+  Moon,
   Radio,
   ShieldAlert,
+  Sun,
   Type,
   WifiOff,
   Wrench,
@@ -34,6 +38,18 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { href: "/cek-daerah", label: "Cek Daerah Lain", shortLabel: "Daerah", icon: Globe2 },
   { href: "/kiblat", label: "Arah Kiblat", shortLabel: "Kiblat", icon: Compass },
   {
+    href: "/ibadah",
+    label: "Pusat Ibadah & Doa",
+    shortLabel: "Ibadah",
+    icon: HeartHandshake,
+  },
+  {
+    href: "/manasik",
+    label: "Manasik, Tawaf & Miqat",
+    shortLabel: "Manasik",
+    icon: BookOpen,
+  },
+  {
     href: "/lacak",
     label: "Lacak & SOS Jamaah",
     shortLabel: "SOS",
@@ -48,25 +64,25 @@ const ALL_NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/destinasi",
-    label: "Destinasi & Rekomendasi",
-    shortLabel: "Destinasi",
+    label: "Destinasi, Pintu & Kereta",
+    shortLabel: "Ziarah",
     icon: MapPin,
   },
   {
     href: "/terjemahan",
-    label: "Terjemahan ID ↔ Arab",
+    label: "Terjemahan & Suara Arab",
     shortLabel: "Arab",
     icon: Languages,
   },
   {
-    href: "/manasik",
-    label: "Manasik, Tawaf & Doa",
-    shortLabel: "Manasik",
-    icon: BookOpen,
+    href: "/perjalanan",
+    label: "Budget, Obat & Jurnal",
+    shortLabel: "Travel",
+    icon: Briefcase,
   },
   {
     href: "/tools",
-    label: "ID Card, Kurs & Ceklis",
+    label: "Pintu/Bus, Cuaca & ID QR",
     shortLabel: "Alat",
     icon: Wrench,
   },
@@ -75,27 +91,30 @@ const ALL_NAV_ITEMS: NavItem[] = [
 const MOBILE_TABS = [
   ALL_NAV_ITEMS[0], // Beranda
   ALL_NAV_ITEMS[1], // Sholat
-  ALL_NAV_ITEMS[4], // Lacak & SOS
-  ALL_NAV_ITEMS[7], // Arab
-  ALL_NAV_ITEMS[8], // Manasik
+  ALL_NAV_ITEMS[6], // Lacak & SOS
+  ALL_NAV_ITEMS[9], // Arab
+  ALL_NAV_ITEMS[4], // Pusat Ibadah
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [elderlyMode, setElderlyMode] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("manasik_elderly_mode") === "1";
-      setElderlyMode(saved);
-      document.documentElement.classList.toggle("elderly-mode", saved);
+      const savedElderly = localStorage.getItem("manasik_elderly_mode") === "1";
+      setElderlyMode(savedElderly);
+      document.documentElement.classList.toggle("elderly-mode", savedElderly);
+
+      const isDark = document.documentElement.classList.contains("dark");
+      setDarkMode(isDark);
     } catch {
-      // ignore storage errors
+      // ignore
     }
 
-    // Register Offline PWA Service Worker
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
@@ -123,11 +142,24 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const toggleDarkMode = () => {
+    setDarkMode((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("dark", next);
+      try {
+        localStorage.setItem("manasik_dark_mode", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
   return (
     <div className="min-h-screen bg-[#faf8f3] text-[#17231e] flex flex-col lg:flex-row">
       {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-[#0b4f3a] text-white border-r border-emerald-950/30 z-30">
-        <div className="p-6 border-b border-white/10">
+      <aside className="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-[#0b4f3a] dark:bg-[#07261c] text-white border-r border-emerald-950/30 z-30">
+        <div className="p-5 border-b border-white/10">
           <Link href="/" className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-[#122720] border border-[#e5c774]/60 flex items-center justify-center shrink-0">
               <span className="font-arabic text-xl text-[#e5c774] leading-none">
@@ -145,7 +177,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
           {ALL_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
@@ -155,19 +187,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 href={item.href}
                 className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                   active
-                    ? "bg-white text-[#0b4f3a] shadow-sm font-semibold"
+                    ? "bg-white text-[#0b4f3a] dark:bg-[#e5c774] dark:text-[#08130f] shadow-sm font-bold"
                     : "text-emerald-100/90 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <span className="flex items-center gap-3">
+                <span className="flex items-center gap-3 min-w-0">
                   <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </span>
                 {item.badge ? (
                   <span
-                    className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                    className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${
                       active
-                        ? "bg-red-100 text-red-700"
+                        ? "bg-red-600 text-white"
                         : "bg-red-500/90 text-white"
                     }`}
                   >
@@ -180,54 +212,83 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="p-4 border-t border-white/10 space-y-2">
-          <button
-            type="button"
-            onClick={toggleElderlyMode}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-              elderlyMode
-                ? "bg-[#e5c774] text-[#17231e]"
-                : "bg-white/10 text-emerald-100 hover:bg-white/15"
-            }`}
-          >
-            <span className="flex items-center gap-2">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              className={`flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                darkMode
+                  ? "bg-[#e5c774] text-[#08130f]"
+                  : "bg-white/10 text-emerald-100 hover:bg-white/15"
+              }`}
+            >
+              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              <span>{darkMode ? "Terang" : "Gelap"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleElderlyMode}
+              className={`flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                elderlyMode
+                  ? "bg-[#e5c774] text-[#08130f]"
+                  : "bg-white/10 text-emerald-100 hover:bg-white/15"
+              }`}
+            >
               <Type className="w-4 h-4" />
-              Mode Teks Besar (Lansia)
-            </span>
-            <span>{elderlyMode ? "ON" : "OFF"}</span>
-          </button>
-          <p className="text-[11px] text-emerald-200/70 px-1">
+              <span>{elderlyMode ? "A+ ON" : "Lansia"}</span>
+            </button>
+          </div>
+          <p className="text-[11px] text-emerald-200/70 px-1 text-center">
             Hotline Darurat Saudi: <strong>911 / 997</strong>
           </p>
         </div>
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 lg:pl-72 flex flex-col min-h-screen">
+      <div className="flex-1 lg:pl-72 flex flex-col min-h-screen min-w-0">
         {/* Mobile & Tablet Top Bar */}
         <header className="sticky top-0 z-30 bg-[#faf8f3]/95 backdrop-blur border-b border-[#e5e0d5] lg:hidden">
-          <div className="px-4 h-15 flex items-center justify-between gap-2">
-            <Link href="/" className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#0b4f3a] border border-[#d4af57]/60 flex items-center justify-center">
+          <div className="px-3.5 h-15 flex items-center justify-between gap-2">
+            <Link href="/" className="flex items-center gap-2 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-[#0b4f3a] border border-[#d4af57]/60 flex items-center justify-center shrink-0">
                 <span className="font-arabic text-lg text-[#e5c774] leading-none">
                   م
                 </span>
               </div>
-              <div>
-                <span className="font-bold text-base text-[#0b4f3a] block leading-tight">
+              <div className="min-w-0">
+                <span className="font-bold text-base text-[#0b4f3a] block leading-tight truncate">
                   Manasik Kit
                 </span>
-                <span className="text-[11px] text-[#52635c] block">
+                <span className="text-[11px] text-[#52635c] block leading-none">
                   Haji &amp; Umroh
                 </span>
               </div>
             </Link>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={toggleDarkMode}
+                aria-label="Ubah tema gelap atau terang"
+                className={`p-2 rounded-lg border transition-colors ${
+                  darkMode
+                    ? "bg-[#e5c774] text-[#08130f] border-[#e5c774]"
+                    : "bg-white text-[#17231e] border-[#e5e0d5]"
+                }`}
+              >
+                {darkMode ? (
+                  <Sun className="w-4 h-4" />
+                ) : (
+                  <Moon className="w-4 h-4" />
+                )}
+              </button>
+
               <button
                 type="button"
                 onClick={toggleElderlyMode}
                 aria-label="Ubah ukuran teks untuk lansia"
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-lg text-xs font-bold border transition-colors ${
                   elderlyMode
                     ? "bg-[#0b4f3a] text-[#e5c774] border-[#0b4f3a]"
                     : "bg-white text-[#17231e] border-[#e5e0d5]"
@@ -253,15 +314,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {drawerOpen ? (
           <div className="fixed inset-0 z-50 lg:hidden">
             <div
-              className="fixed inset-0 bg-black/45 backdrop-blur-xs"
+              className="fixed inset-0 bg-black/50 backdrop-blur-xs"
               onClick={() => setDrawerOpen(false)}
             />
-            <div className="fixed right-0 top-0 bottom-0 w-76 max-w-[85vw] bg-[#0b4f3a] text-white p-5 flex flex-col shadow-2xl">
+            <div className="fixed right-0 top-0 bottom-0 w-80 max-w-[88vw] bg-[#0b4f3a] dark:bg-[#07261c] text-white p-5 flex flex-col shadow-2xl">
               <div className="flex items-center justify-between pb-4 border-b border-white/15">
                 <div>
                   <h2 className="font-bold text-base">Semua Fitur Manasik Kit</h2>
                   <p className="text-xs text-emerald-200/80">
-                    Pilih alat bantu ibadah &amp; keamanan
+                    12 modul ibadah, ziarah &amp; keamanan
                   </p>
                 </div>
                 <button
@@ -273,7 +334,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <nav className="flex-1 overflow-y-auto py-4 space-y-1.5">
+              <nav className="flex-1 overflow-y-auto py-3 space-y-1">
                 {ALL_NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
                   const active = pathname === item.href;
@@ -282,15 +343,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                       key={item.href}
                       href={item.href}
                       onClick={() => setDrawerOpen(false)}
-                      className={`flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium ${
+                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium ${
                         active
-                          ? "bg-white text-[#0b4f3a] font-semibold"
+                          ? "bg-white text-[#0b4f3a] dark:bg-[#e5c774] dark:text-[#08130f] font-bold"
                           : "text-emerald-50 hover:bg-white/10"
                       }`}
                     >
                       <span className="flex items-center gap-3">
-                        <Icon className="w-4 h-4" />
-                        {item.label}
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span>{item.label}</span>
                       </span>
                       {item.badge ? (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500 text-white">
@@ -306,13 +367,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         ) : null}
 
         {/* Page Main Content */}
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-24 lg:pb-10">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 pb-24 lg:pb-10 min-w-0">
           {isOffline ? (
             <div className="mb-4 rounded-2xl bg-amber-50 border border-amber-300 px-4 py-2.5 text-xs font-semibold text-amber-950 flex items-center gap-2">
               <WifiOff className="w-4 h-4 text-amber-700 shrink-0" />
               <span>
                 Mode Offline Aktif — Jadwal Sholat, Kiblat, Manasik, Counter
-                Tawaf/Sa&apos;i, Doa, Buku Frasa &amp; Kartu ID tetap dapat digunakan.
+                Tawaf/Sa&apos;i, Doa, Buku Frasa &amp; Kartu ID tetap berfungsi.
               </span>
             </div>
           ) : null}
@@ -334,7 +395,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                     active
                       ? "text-[#0b4f3a] font-bold"
                       : isSos
-                        ? "text-red-600 font-semibold"
+                        ? "text-red-600 dark:text-red-400 font-semibold"
                         : "text-[#52635c]"
                   }`}
                 >
