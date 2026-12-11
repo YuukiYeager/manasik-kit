@@ -4,13 +4,16 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BookMarked,
   BookOpen,
   Briefcase,
+  CalendarClock,
   Clock,
   Compass,
   Globe2,
   HeartHandshake,
   Home,
+  Landmark,
   Languages,
   MapPin,
   Menu,
@@ -50,6 +53,18 @@ const ALL_NAV_ITEMS: NavItem[] = [
     icon: BookOpen,
   },
   {
+    href: "/panduan",
+    label: "Fiqih, Denah & Jumrah",
+    shortLabel: "Fiqih",
+    icon: BookMarked,
+  },
+  {
+    href: "/ziarah",
+    label: "Ziarah, Tahlil & Surah",
+    shortLabel: "Ziarah+",
+    icon: Landmark,
+  },
+  {
     href: "/lacak",
     label: "Lacak & SOS Jamaah",
     shortLabel: "SOS",
@@ -65,7 +80,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
   {
     href: "/destinasi",
     label: "Destinasi, Pintu & Kereta",
-    shortLabel: "Ziarah",
+    shortLabel: "Makkah",
     icon: MapPin,
   },
   {
@@ -81,8 +96,14 @@ const ALL_NAV_ITEMS: NavItem[] = [
     icon: Briefcase,
   },
   {
+    href: "/persiapan",
+    label: "Persiapan, Brankas & SIM",
+    shortLabel: "Siap",
+    icon: CalendarClock,
+  },
+  {
     href: "/tools",
-    label: "Pintu/Bus, Cuaca & ID QR",
+    label: "Pintu/Bus, Suar & ID QR",
     shortLabel: "Alat",
     icon: Wrench,
   },
@@ -91,8 +112,8 @@ const ALL_NAV_ITEMS: NavItem[] = [
 const MOBILE_TABS = [
   ALL_NAV_ITEMS[0], // Beranda
   ALL_NAV_ITEMS[1], // Sholat
-  ALL_NAV_ITEMS[6], // Lacak & SOS
-  ALL_NAV_ITEMS[9], // Arab
+  ALL_NAV_ITEMS[8], // Lacak & SOS
+  ALL_NAV_ITEMS[11], // Arab
   ALL_NAV_ITEMS[4], // Pusat Ibadah
 ];
 
@@ -322,7 +343,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 <div>
                   <h2 className="font-bold text-base">Semua Fitur Manasik Kit</h2>
                   <p className="text-xs text-emerald-200/80">
-                    12 modul ibadah, ziarah &amp; keamanan
+                    15 modul lengkap Haji, Umroh &amp; Ziarah
                   </p>
                 </div>
                 <button

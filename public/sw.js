@@ -1,4 +1,4 @@
-const CACHE_NAME = "manasik-kit-v3";
+const CACHE_NAME = "manasik-kit-v4";
 const PRECACHE_URLS = [
   "/",
   "/sholat",
@@ -6,9 +6,12 @@ const PRECACHE_URLS = [
   "/kiblat",
   "/ibadah",
   "/manasik",
+  "/panduan",
+  "/ziarah",
   "/terjemahan",
   "/destinasi",
   "/perjalanan",
+  "/persiapan",
   "/tools",
   "/lacak",
   "/manifest.webmanifest",

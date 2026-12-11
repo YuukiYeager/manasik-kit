@@ -10,6 +10,7 @@ import {
   DoorOpen,
   Droplets,
   ExternalLink,
+  Flashlight,
   LocateFixed,
   Maximize2,
   PhoneCall,
@@ -17,6 +18,7 @@ import {
   RotateCcw,
   ThermometerSun,
   Trash2,
+  VolumeX,
   Wallet,
   Wind,
   Wrench,
@@ -104,16 +106,26 @@ function ToolsContent() {
   const initialTab = searchParams.get("tab");
 
   const [tab, setTab] = useState<
-    "pintu" | "cuaca" | "idcard" | "kurs" | "checklist"
+    "pintu" | "cuaca" | "idcard" | "suar" | "kurs" | "checklist"
   >(
     initialTab === "pintu" ||
       initialTab === "cuaca" ||
       initialTab === "idcard" ||
+      initialTab === "suar" ||
       initialTab === "kurs" ||
       initialTab === "checklist"
       ? initialTab
       : "idcard"
   );
+
+  // Lightstick / Suar Layar HP state & Mosque 3-Second Entry Checklist
+  const [beaconText, setBeaconText] = useState("KLOTER-12 • SAYA DI SINI");
+  const [beaconColor, setBeaconColor] = useState<
+    "emerald" | "amber" | "red" | "white"
+  >("emerald");
+  const [beaconBlink, setBeaconBlink] = useState<boolean>(true);
+  const [beaconActive, setBeaconActive] = useState<boolean>(false);
+  const [mosqueChecks, setMosqueChecks] = useState<string[]>([]);
 
   // Ingat Pintu / Bus state
   const [spots, setSpots] = useState<SavedSpot[]>([]);
@@ -408,10 +420,11 @@ function ToolsContent() {
         </p>
       </div>
 
-      {/* 5 Clean Tool Tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-white p-1.5 rounded-2xl border border-[#e5e0d5]">
+      {/* 6 Scrollable Responsive Tool Tabs */}
+      <div className="flex gap-1.5 overflow-x-auto no-scrollbar bg-white p-1.5 rounded-2xl border border-[#e5e0d5]">
         {[
           { id: "pintu", label: "Ingat Pintu/Bus", icon: DoorOpen },
+          { id: "suar", label: "Suar Malam & Masjid", icon: Flashlight },
           { id: "cuaca", label: "Cuaca & Minum", icon: ThermometerSun },
           { id: "idcard", label: "Kartu ID & QR", icon: CreditCard },
           { id: "kurs", label: "Kurs Riyal", icon: Wallet },
@@ -428,11 +441,12 @@ function ToolsContent() {
                     | "pintu"
                     | "cuaca"
                     | "idcard"
+                    | "suar"
                     | "kurs"
                     | "checklist"
                 )
               }
-              className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`py-2.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 cursor-pointer ${
                 tab === item.id
                   ? "bg-[#0b4f3a] text-white"
                   : "text-[#52635c] hover:bg-[#faf8f3]"
@@ -619,6 +633,138 @@ function ToolsContent() {
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* TAB: SUAR LAYAR HP (LIGHTSTICK MALAM) & CEKLIS MASUK MASJID */}
+      {tab === "suar" ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-6 bg-white rounded-3xl border border-[#e5e0d5] p-6 space-y-4">
+            <div>
+              <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                <Flashlight className="w-5 h-5 text-[#c89b3c]" />
+                Suar Layar HP (Lightstick Penanda Rombongan)
+              </h2>
+              <p className="text-xs text-[#52635c] mt-0.5">
+                Nyalakan layar penuh berwarna terang &amp; berkedip saat malam
+                hari di Muzdalifah, Mina, atau pelataran Masjidil Haram agar
+                rombongan mudah menemukan Anda dari jauh!
+              </p>
+            </div>
+
+            <input
+              type="text"
+              value={beaconText}
+              onChange={(e) => setBeaconText(e.target.value)}
+              placeholder="Teks besar di layar (mis. KLOTER-12 • SAYA DI SINI)"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-sm font-bold"
+            />
+
+            <div className="grid grid-cols-4 gap-2">
+              {(
+                [
+                  ["emerald", "Hijau", "bg-emerald-500 text-white"],
+                  ["amber", "Kuning", "bg-amber-400 text-black"],
+                  ["red", "Merah SOS", "bg-red-600 text-white"],
+                  ["white", "Putih Terang", "bg-gray-100 text-black"],
+                ] as const
+              ).map(([c, lbl, cls]) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setBeaconColor(c)}
+                  className={`py-2.5 rounded-xl text-xs font-extrabold border-2 cursor-pointer ${cls} ${
+                    beaconColor === c ? "border-[#0b4f3a] scale-105" : "border-transparent opacity-80"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-[#17231e] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={beaconBlink}
+                onChange={(e) => setBeaconBlink(e.target.checked)}
+                className="w-4 h-4 accent-[#0b4f3a]"
+              />
+              <span>Mode Berkedip (Lebih Mudah Terlihat di Keramaian)</span>
+            </label>
+
+            <button
+              type="button"
+              onClick={() => setBeaconActive(true)}
+              className="w-full py-3.5 rounded-2xl bg-[#0b4f3a] hover:bg-[#0f6b4e] text-white font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Flashlight className="w-5 h-5" />
+              NYALAKAN SUAR LAYAR PENUH
+            </button>
+          </div>
+
+          <div className="lg:col-span-6 bg-white rounded-3xl border border-[#e5e0d5] p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                  <VolumeX className="w-5 h-5 text-[#0b4f3a]" />
+                  Ceklis 3 Detik Sebelum Masuk Masjid
+                </h2>
+                <p className="text-xs text-[#52635c]">
+                  Pastikan 5 hal penting ini sebelum melangkah masuk Masjidil
+                  Haram / Masjid Nabawi.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMosqueChecks([])}
+                className="text-xs font-bold text-[#0b4f3a] underline cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {[
+                { id: "m-silent", label: "HP sudah mode SENYAP (Silent / Jangan Ganggu) agar tidak berdering saat sholat" },
+                { id: "m-sandal", label: "Sandal dimasukkan ke kantong serut & dibawa masuk" },
+                { id: "m-gate", label: "Nomor pintu masuk sudah dicatat / difoto di tab 'Ingat Pintu/Bus'" },
+                { id: "m-wudhu", label: "Sudah berwudhu & membawa botol minum air Zamzam" },
+                { id: "m-id", label: "Kartu ID / gelang identitas rombongan terpasang & baterai HP cukup" },
+              ].map((item) => {
+                const checked = mosqueChecks.includes(item.id);
+                return (
+                  <label
+                    key={item.id}
+                    className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer ${
+                      checked
+                        ? "bg-emerald-50 border-emerald-300"
+                        : "bg-[#faf8f3] border-[#e5e0d5]"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setMosqueChecks((prev) =>
+                          prev.includes(item.id)
+                            ? prev.filter((x) => x !== item.id)
+                            : [...prev, item.id]
+                        )
+                      }
+                      className="w-5 h-5 mt-0.5 accent-[#0b4f3a] shrink-0"
+                    />
+                    <span
+                      className={`text-xs sm:text-sm font-medium ${
+                        checked ? "line-through text-[#52635c]" : "text-[#17231e]"
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
           </div>
         </div>
       ) : null}
@@ -1144,6 +1290,29 @@ function ToolsContent() {
               );
             })}
           </div>
+        </div>
+      ) : null}
+
+      {/* Fullscreen Lightstick Beacon Modal */}
+      {beaconActive ? (
+        <div
+          onClick={() => setBeaconActive(false)}
+          className={`fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center cursor-pointer ${
+            beaconColor === "emerald"
+              ? "bg-emerald-500 text-white"
+              : beaconColor === "amber"
+                ? "bg-amber-400 text-black"
+                : beaconColor === "red"
+                  ? "bg-red-600 text-white"
+                  : "bg-white text-black"
+          } ${beaconBlink ? "animate-pulse" : ""}`}
+        >
+          <p className="text-4xl sm:text-6xl font-black tracking-wide uppercase leading-tight break-words max-w-3xl">
+            {beaconText || "SAYA DI SINI"}
+          </p>
+          <p className="mt-8 text-sm font-bold opacity-80 px-4 py-2 rounded-full border border-current">
+            Ketuk di mana saja untuk mematikan suar layar
+          </p>
         </div>
       ) : null}
 
