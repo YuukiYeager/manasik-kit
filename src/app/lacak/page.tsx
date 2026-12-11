@@ -1,7 +1,6 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
@@ -16,7 +15,6 @@ import {
   Radio,
   Send,
   Settings2,
-  ShieldAlert,
   Users,
 } from "lucide-react";
 import {
@@ -392,25 +390,15 @@ function LacakContent() {
 
   return (
     <div className="space-y-5 max-w-3xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
-            <Radio className="w-6 h-6 text-red-600" />
-            SOS &amp; Lacak Cepat Jamaah
-          </h1>
-          <p className="text-xs sm:text-sm text-[#52635c]">
-            Cukup isi <strong>Nama</strong> lalu tekan tombol merah besar — GPS
-            &amp; ketinggian lantai otomatis terkirim ke Admin.
-          </p>
-        </div>
-
-        <Link
-          href="/admin"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#e5e0d5] hover:border-[#0b4f3a] text-xs font-bold text-[#0b4f3a]"
-        >
-          <ShieldAlert className="w-4 h-4" />
-          <span>Dashboard Admin</span>
-        </Link>
+      <div>
+        <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
+          <Radio className="w-6 h-6 text-red-600" />
+          SOS &amp; Lacak Cepat Jamaah
+        </h1>
+        <p className="text-xs sm:text-sm text-[#52635c]">
+          Cukup isi <strong>Nama</strong> lalu tekan tombol merah besar — GPS
+          &amp; ketinggian lantai otomatis terkirim ke Muthawwif / Pembimbing.
+        </p>
       </div>
 
       {/* ULTRA-SIMPLE 1-TAP SOS CARD */}

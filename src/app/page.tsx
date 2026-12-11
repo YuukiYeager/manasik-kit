@@ -56,6 +56,8 @@ const PINNABLE_TOOLS: QuickToolItem[] = [
   { id: "obat", href: "/perjalanan?tab=kesehatan", label: "Obat Lansia & Apotek Saudi", keywords: "obat lansia p3k sakit dokter apotek nahdi lecet batuk" },
   { id: "brankas", href: "/persiapan?tab=brankas", label: "Brankas, Bagasi Bandara & SIM", keywords: "paspor visa nusuk sim esim countdown tabungan backup bagasi kabin gunting zamzam" },
   { id: "tahlil", href: "/ziarah?tab=tahlil", label: "Ziarah Wali Songo, Tahlil & Surah", keywords: "ziarah kubur tahlil surah kahfi mulk wali songo silsilah" },
+  { id: "paspor-ziarah", href: "/paspor-ziarah", label: "Paspor Ziarah Digital", keywords: "paspor ziarah stempel checklist dikunjungi lokasi" },
+  { id: "titik-kumpul", href: "/titik-kumpul", label: "Titik Kumpul Rombongan", keywords: "titik kumpul rombongan pintu kumpul pengumuman kloter" },
   { id: "kurs", href: "/tools?tab=kurs", label: "Kurs Riyal & Umroh Plus", keywords: "kurs riyal rupiah sar idr lira turki mesir dubai yordania" },
   { id: "pamitan", href: "/perjalanan?tab=keluarga", label: "Kabar Aman & Pamitan WA", keywords: "pamitan berangkat pulang mabrur wa keluarga jam" },
 ];
@@ -580,7 +582,7 @@ export default function HomePage() {
         </Link>
 
         <Link
-          href="/lacak"
+          href="/titik-kumpul"
           className="group bg-white hover:border-[#0b4f3a] border border-[#e5e0d5] rounded-2xl p-4 sm:p-5 shadow-xs transition-all flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3.5">
@@ -697,7 +699,7 @@ export default function HomePage() {
               Pengumuman Rombongan
             </h2>
             <Link
-              href="/lacak"
+              href="/titik-kumpul"
               className="text-xs font-bold text-[#0b4f3a] hover:underline"
             >
               Titik Kumpul →

@@ -22,6 +22,7 @@ const HUB_ITEMS: Record<HubGroup, { href: string; label: string }[]> = {
     { href: "/tools", label: "Pintu/Bus, Suar, Cuaca & ID QR" },
     { href: "/perjalanan", label: "Budget, Bagasi, Obat & Jurnal" },
     { href: "/persiapan", label: "Countdown, Brankas & SIM" },
+    { href: "/paspor-ziarah", label: "Paspor Ziarah Digital" },
   ],
 };
 
