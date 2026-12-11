@@ -23,14 +23,22 @@ import {
   MIQAT_LOCATIONS,
   TAWAF_ROUND_PROMPTS,
 } from "@/data/manasik";
+import { playSpeech, stopSpeech } from "@/lib/audio";
+import HubSubNav from "@/components/HubSubNav";
 
+let activeManasikText = "";
 function speakArabic(text: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = "ar-SA";
-  utter.rate = 0.85;
-  window.speechSynthesis.speak(utter);
+  if (activeManasikText === text) {
+    stopSpeech();
+    activeManasikText = "";
+    return;
+  }
+  activeManasikText = text;
+  void playSpeech(text, "ar", {
+    onEnd: () => {
+      if (activeManasikText === text) activeManasikText = "";
+    },
+  });
 }
 
 function ManasikContent() {
@@ -163,7 +171,8 @@ function ManasikContent() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <HubSubNav group="ibadah" />
       <div>
         <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
           <BookOpen className="w-6 h-6 text-[#0b4f3a]" />

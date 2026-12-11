@@ -18,14 +18,11 @@ import {
   ZIARAH_KUBUR_GUIDE,
   ZIARAH_PLACES,
 } from "@/data/ziarah";
+import { playSpeech, stopSpeech } from "@/lib/audio";
+import HubSubNav from "@/components/HubSubNav";
 
 function speakText(text: string, lang: "ar-SA" | "id-ID") {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang;
-  u.rate = lang === "ar-SA" ? 0.85 : 0.96;
-  window.speechSynthesis.speak(u);
+  void playSpeech(text, lang === "ar-SA" ? "ar" : "id");
 }
 
 function ZiarahContent() {
@@ -46,20 +43,15 @@ function ZiarahContent() {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
 
   const toggleNarration = (id: string, text: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     if (speakingId === id) {
-      window.speechSynthesis.cancel();
+      stopSpeech();
       setSpeakingId(null);
       return;
     }
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "id-ID";
-    u.rate = 0.96;
-    u.onend = () => setSpeakingId(null);
-    u.onerror = () => setSpeakingId(null);
-    setSpeakingId(id);
-    window.speechSynthesis.speak(u);
+    void playSpeech(text, "id", {
+      onStart: () => setSpeakingId(id),
+      onEnd: () => setSpeakingId((cur) => (cur === id ? null : cur)),
+    });
   };
 
   const filteredPlaces = ZIARAH_PLACES.filter(
@@ -67,7 +59,8 @@ function ZiarahContent() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <HubSubNav group="ibadah" />
       <div>
         <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
           <Landmark className="w-6 h-6 text-[#0b4f3a]" />

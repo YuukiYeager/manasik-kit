@@ -16,6 +16,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import HubSubNav from "@/components/HubSubNav";
 
 interface StoredDoc {
   id: string;
@@ -269,7 +270,8 @@ function PersiapanContent() {
       : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <HubSubNav group="alat" />
       <div>
         <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
           <CalendarClock className="w-6 h-6 text-[#0b4f3a]" />

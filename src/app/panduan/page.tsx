@@ -20,6 +20,7 @@ import {
   HAJJ_TIMELINE_DAYS,
   MUSLIMAH_HAID_SCENARIOS,
 } from "@/data/fiqih";
+import HubSubNav from "@/components/HubSubNav";
 
 interface MapHotspot {
   id: string;
@@ -190,7 +191,8 @@ function PanduanContent() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <HubSubNav group="ibadah" />
       <div>
         <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
           <BookMarked className="w-6 h-6 text-[#0b4f3a]" />

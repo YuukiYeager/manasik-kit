@@ -22,6 +22,8 @@ import {
   RAUDHAH_BAQI_GUIDE,
   SHOLAT_JENAZAH_STEPS,
 } from "@/data/ibadah";
+import { playSpeech, stopSpeech } from "@/lib/audio";
+import HubSubNav from "@/components/HubSubNav";
 
 interface TitipanDoa {
   id: string;
@@ -40,13 +42,19 @@ const TARGET_PLACES = [
   "Saat Minum Zamzam",
 ];
 
+let activeIbadahText = "";
 function speakArabic(text: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "ar-SA";
-  u.rate = 0.85;
-  window.speechSynthesis.speak(u);
+  if (activeIbadahText === text) {
+    stopSpeech();
+    activeIbadahText = "";
+    return;
+  }
+  activeIbadahText = text;
+  void playSpeech(text, "ar", {
+    onEnd: () => {
+      if (activeIbadahText === text) activeIbadahText = "";
+    },
+  });
 }
 
 function IbadahContent() {
@@ -153,7 +161,8 @@ function IbadahContent() {
   ).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <HubSubNav group="ibadah" />
       <div>
         <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
           <HeartHandshake className="w-6 h-6 text-[#0b4f3a]" />

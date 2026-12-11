@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { PHRASEBOOK, type PhraseCategory } from "@/data/phrases";
+import { playSpeech } from "@/lib/audio";
 
 const PHRASE_CATEGORIES: ("Semua" | PhraseCategory)[] = [
   "Semua",
@@ -25,12 +26,7 @@ const PHRASE_CATEGORIES: ("Semua" | PhraseCategory)[] = [
 ];
 
 function speakText(text: string, lang: "ar-SA" | "id-ID") {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = lang;
-  utter.rate = lang === "ar-SA" ? 0.85 : 0.95;
-  window.speechSynthesis.speak(utter);
+  void playSpeech(text, lang === "ar-SA" ? "ar" : "id");
 }
 
 interface SpeechRecognitionInstance {

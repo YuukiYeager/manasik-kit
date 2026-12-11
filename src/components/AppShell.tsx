@@ -4,16 +4,10 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BookMarked,
   BookOpen,
-  Briefcase,
-  CalendarClock,
   Clock,
-  Compass,
   Globe2,
-  HeartHandshake,
   Home,
-  Landmark,
   Languages,
   MapPin,
   Menu,
@@ -32,89 +26,84 @@ interface NavItem {
   label: string;
   shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
+  matchPaths: string[];
   badge?: string;
 }
 
-const ALL_NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Beranda", shortLabel: "Beranda", icon: Home },
-  { href: "/sholat", label: "Jadwal Sholat", shortLabel: "Sholat", icon: Clock },
-  { href: "/cek-daerah", label: "Cek Daerah Lain", shortLabel: "Daerah", icon: Globe2 },
-  { href: "/kiblat", label: "Arah Kiblat", shortLabel: "Kiblat", icon: Compass },
+const CORE_NAV_ITEMS: NavItem[] = [
   {
-    href: "/ibadah",
-    label: "Pusat Ibadah & Doa",
-    shortLabel: "Ibadah",
-    icon: HeartHandshake,
+    href: "/",
+    label: "Beranda",
+    shortLabel: "Beranda",
+    icon: Home,
+    matchPaths: ["/"],
   },
   {
-    href: "/manasik",
-    label: "Manasik, Tawaf & Miqat",
-    shortLabel: "Manasik",
-    icon: BookOpen,
+    href: "/sholat",
+    label: "Sholat & Kiblat",
+    shortLabel: "Sholat",
+    icon: Clock,
+    matchPaths: ["/sholat", "/kiblat"],
   },
   {
-    href: "/panduan",
-    label: "Fiqih, Denah & Jumrah",
-    shortLabel: "Fiqih",
-    icon: BookMarked,
-  },
-  {
-    href: "/ziarah",
-    label: "Ziarah, Tahlil & Surah",
-    shortLabel: "Ziarah+",
-    icon: Landmark,
+    href: "/cek-daerah",
+    label: "Cek Daerah Lain",
+    shortLabel: "Daerah",
+    icon: Globe2,
+    matchPaths: ["/cek-daerah"],
   },
   {
     href: "/lacak",
-    label: "Lacak & SOS Jamaah",
+    label: "SOS & Lacak Jamaah",
     shortLabel: "SOS",
     icon: Radio,
-    badge: "Live",
+    matchPaths: ["/lacak"],
+    badge: "SOS",
   },
   {
     href: "/admin",
     label: "Admin / Muthawwif",
     shortLabel: "Admin",
     icon: ShieldAlert,
+    matchPaths: ["/admin"],
+  },
+  {
+    href: "/manasik",
+    label: "Ibadah, Manasik & Fiqih",
+    shortLabel: "Ibadah",
+    icon: BookOpen,
+    matchPaths: ["/manasik", "/ibadah", "/panduan", "/ziarah"],
   },
   {
     href: "/destinasi",
-    label: "Destinasi, Pintu & Kereta",
-    shortLabel: "Makkah",
+    label: "Destinasi & Ziarah",
+    shortLabel: "Destinasi",
     icon: MapPin,
+    matchPaths: ["/destinasi"],
   },
   {
     href: "/terjemahan",
     label: "Terjemahan & Suara Arab",
     shortLabel: "Arab",
     icon: Languages,
-  },
-  {
-    href: "/perjalanan",
-    label: "Budget, Obat & Jurnal",
-    shortLabel: "Travel",
-    icon: Briefcase,
-  },
-  {
-    href: "/persiapan",
-    label: "Persiapan, Brankas & SIM",
-    shortLabel: "Siap",
-    icon: CalendarClock,
+    matchPaths: ["/terjemahan"],
   },
   {
     href: "/tools",
-    label: "Pintu/Bus, Suar & ID QR",
+    label: "Alat Bantu & Persiapan",
     shortLabel: "Alat",
     icon: Wrench,
+    matchPaths: ["/tools", "/perjalanan", "/persiapan"],
   },
 ];
 
-const MOBILE_TABS = [
-  ALL_NAV_ITEMS[0], // Beranda
-  ALL_NAV_ITEMS[1], // Sholat
-  ALL_NAV_ITEMS[8], // Lacak & SOS
-  ALL_NAV_ITEMS[11], // Arab
-  ALL_NAV_ITEMS[4], // Pusat Ibadah
+// Clean 5-button ergonomic bottom navbar for mobile & tablet
+const MOBILE_BOTTOM_TABS: NavItem[] = [
+  CORE_NAV_ITEMS[0], // Beranda
+  CORE_NAV_ITEMS[1], // Sholat & Kiblat
+  CORE_NAV_ITEMS[3], // SOS (center red highlight)
+  CORE_NAV_ITEMS[5], // Ibadah & Manasik
+  CORE_NAV_ITEMS[8], // Alat Bantu
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -129,12 +118,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       const savedElderly = localStorage.getItem("manasik_elderly_mode") === "1";
       setElderlyMode(savedElderly);
       document.documentElement.classList.toggle("elderly-mode", savedElderly);
-
-      const isDark = document.documentElement.classList.contains("dark");
-      setDarkMode(isDark);
-    } catch {
-      // ignore
-    }
+      setDarkMode(document.documentElement.classList.contains("dark"));
+    } catch {}
 
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -156,9 +141,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       document.documentElement.classList.toggle("elderly-mode", next);
       try {
         localStorage.setItem("manasik_elderly_mode", next ? "1" : "0");
-      } catch {
-        // ignore
-      }
+      } catch {}
       return next;
     });
   };
@@ -169,16 +152,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       document.documentElement.classList.toggle("dark", next);
       try {
         localStorage.setItem("manasik_dark_mode", next ? "1" : "0");
-      } catch {
-        // ignore
-      }
+      } catch {}
       return next;
     });
   };
 
+  const isNavActive = (item: NavItem) => item.matchPaths.includes(pathname);
+
   return (
     <div className="min-h-screen bg-[#faf8f3] text-[#17231e] flex flex-col lg:flex-row">
-      {/* Desktop Left Sidebar */}
+      {/* Desktop Left Sidebar — Compact 9 Core Hubs */}
       <aside className="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-[#0b4f3a] dark:bg-[#07261c] text-white border-r border-emerald-950/30 z-30">
         <div className="p-5 border-b border-white/10">
           <Link href="/" className="flex items-center gap-3">
@@ -198,10 +181,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
-          {ALL_NAV_ITEMS.map((item) => {
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
+          {CORE_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href;
+            const active = isNavActive(item);
             return (
               <Link
                 key={item.href}
@@ -217,13 +200,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   <span className="truncate">{item.label}</span>
                 </span>
                 {item.badge ? (
-                  <span
-                    className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 ${
-                      active
-                        ? "bg-red-600 text-white"
-                        : "bg-red-500/90 text-white"
-                    }`}
-                  >
+                  <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 bg-red-600 text-white">
                     {item.badge}
                   </span>
                 ) : null}
@@ -268,7 +245,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-72 flex flex-col min-h-screen min-w-0">
-        {/* Mobile & Tablet Top Bar */}
+        {/* Clean Mobile & Tablet Top Bar */}
         <header className="sticky top-0 z-30 bg-[#faf8f3]/95 backdrop-blur border-b border-[#e5e0d5] lg:hidden">
           <div className="px-3.5 h-15 flex items-center justify-between gap-2">
             <Link href="/" className="flex items-center gap-2 min-w-0">
@@ -322,7 +299,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setDrawerOpen(true)}
-                aria-label="Buka semua menu"
+                aria-label="Buka menu"
                 className="p-2 rounded-lg bg-white border border-[#e5e0d5] text-[#0b4f3a]"
               >
                 <Menu className="w-5 h-5" />
@@ -331,19 +308,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        {/* Slide-over Mobile Drawer for All Tools */}
+        {/* Clean Slide-over Menu Drawer */}
         {drawerOpen ? (
           <div className="fixed inset-0 z-50 lg:hidden">
             <div
               className="fixed inset-0 bg-black/50 backdrop-blur-xs"
               onClick={() => setDrawerOpen(false)}
             />
-            <div className="fixed right-0 top-0 bottom-0 w-80 max-w-[88vw] bg-[#0b4f3a] dark:bg-[#07261c] text-white p-5 flex flex-col shadow-2xl">
+            <div className="fixed right-0 top-0 bottom-0 w-76 max-w-[86vw] bg-[#0b4f3a] dark:bg-[#07261c] text-white p-5 flex flex-col shadow-2xl">
               <div className="flex items-center justify-between pb-4 border-b border-white/15">
                 <div>
-                  <h2 className="font-bold text-base">Semua Fitur Manasik Kit</h2>
+                  <h2 className="font-bold text-base">Menu Manasik Kit</h2>
                   <p className="text-xs text-emerald-200/80">
-                    15 modul lengkap Haji, Umroh &amp; Ziarah
+                    Ringkas &amp; mudah dipakai
                   </p>
                 </div>
                 <button
@@ -355,16 +332,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <nav className="flex-1 overflow-y-auto py-3 space-y-1">
-                {ALL_NAV_ITEMS.map((item) => {
+              <nav className="flex-1 overflow-y-auto py-4 space-y-1.5">
+                {CORE_NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
-                  const active = pathname === item.href;
+                  const active = isNavActive(item);
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
                       onClick={() => setDrawerOpen(false)}
-                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium ${
+                      className={`flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium ${
                         active
                           ? "bg-white text-[#0b4f3a] dark:bg-[#e5c774] dark:text-[#08130f] font-bold"
                           : "text-emerald-50 hover:bg-white/10"
@@ -375,7 +352,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                         <span>{item.label}</span>
                       </span>
                       {item.badge ? (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500 text-white">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white">
                           {item.badge}
                         </span>
                       ) : null}
@@ -387,51 +364,51 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
 
-        {/* Page Main Content */}
+        {/* Page Content */}
         <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 pb-24 lg:pb-10 min-w-0">
           {isOffline ? (
             <div className="mb-4 rounded-2xl bg-amber-50 border border-amber-300 px-4 py-2.5 text-xs font-semibold text-amber-950 flex items-center gap-2">
               <WifiOff className="w-4 h-4 text-amber-700 shrink-0" />
               <span>
-                Mode Offline Aktif — Jadwal Sholat, Kiblat, Manasik, Counter
-                Tawaf/Sa&apos;i, Doa, Buku Frasa &amp; Kartu ID tetap berfungsi.
+                Mode Offline Aktif — Fitur ibadah, kiblat, manasik, doa &amp;
+                kartu ID tetap berfungsi.
               </span>
             </div>
           ) : null}
           {children}
         </main>
 
-        {/* Mobile Bottom Tab Navigation */}
-        <nav className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#e5e0d5] lg:hidden">
-          <div className="grid grid-cols-5 h-16 px-1">
-            {MOBILE_TABS.map((item) => {
+        {/* Bottom Navbar (Mobile & Tablet) */}
+        <nav className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#e5e0d5] lg:hidden shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+          <div className="grid grid-cols-5 h-16 px-1 max-w-xl mx-auto">
+            {MOBILE_BOTTOM_TABS.map((item) => {
               const Icon = item.icon;
-              const active = pathname === item.href;
+              const active = isNavActive(item);
               const isSos = item.href === "/lacak";
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-xl transition-colors ${
-                    active
-                      ? "text-[#0b4f3a] font-bold"
-                      : isSos
-                        ? "text-red-600 dark:text-red-400 font-semibold"
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
+                    isSos
+                      ? "text-red-600 dark:text-red-400 font-bold"
+                      : active
+                        ? "text-[#0b4f3a] font-bold"
                         : "text-[#52635c]"
                   }`}
                 >
                   <div
-                    className={`p-1.5 rounded-xl ${
-                      active
-                        ? "bg-emerald-50 text-[#0b4f3a]"
-                        : isSos
-                          ? "bg-red-50 text-red-600"
+                    className={`p-1.5 rounded-xl transition-all ${
+                      isSos
+                        ? "bg-red-600 text-white shadow-sm px-3"
+                        : active
+                          ? "bg-emerald-50 text-[#0b4f3a]"
                           : ""
                     }`}
                   >
                     <Icon className="w-5 h-5" />
                   </div>
-                  <span className="text-[11px] leading-none">
+                  <span className="text-[11px] leading-none mt-0.5">
                     {item.shortLabel}
                   </span>
                 </Link>

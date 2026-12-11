@@ -28,6 +28,7 @@ import QrCodeBox from "@/components/QrCodeBox";
 import { PACKING_CHECKLIST } from "@/data/manasik";
 import { PRESET_CITIES } from "@/lib/prayer";
 import { useAutoLocation } from "@/lib/useAutoLocation";
+import HubSubNav from "@/components/HubSubNav";
 
 interface IdCardData {
   fullName: string;
@@ -408,7 +409,8 @@ function ToolsContent() {
       } | Guide: ${idCard.guideName} (${idCard.guidePhone})`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <HubSubNav group="alat" />
       <div>
         <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
           <Wrench className="w-6 h-6 text-[#0b4f3a]" />

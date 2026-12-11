@@ -21,6 +21,7 @@ import {
   formatHijriDate,
   getMethodLabel,
 } from "@/lib/prayer";
+import HubSubNav from "@/components/HubSubNav";
 
 interface WeatherInfo {
   temp: number;
@@ -142,7 +143,8 @@ export default function CekDaerahPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <HubSubNav group="sholat" />
       <div>
         <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
           <Globe2 className="w-6 h-6 text-[#0b4f3a]" />
@@ -353,22 +355,41 @@ export default function CekDaerahPage() {
             )}
           </div>
 
-          <div className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-2">
-            <h3 className="font-bold text-sm text-[#17231e] flex items-center gap-2">
-              <Compass className="w-4 h-4 text-[#0b4f3a]" />
-              Arah Kiblat dari {selected.name}
-            </h3>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-[#52635c]">Sudut Kiblat</span>
-              <span className="font-mono font-bold text-[#0b4f3a]">
-                {qibla.bearing}° ({qibla.cardinal})
-              </span>
+          <div className="bg-white rounded-2xl border border-[#e5e0d5] p-5 flex items-center justify-between gap-4">
+            <div className="space-y-2 flex-1">
+              <h3 className="font-bold text-sm text-[#17231e] flex items-center gap-2">
+                <Compass className="w-4 h-4 text-[#0b4f3a]" />
+                Arah Kiblat dari {selected.name}
+              </h3>
+              <div className="text-sm space-y-1">
+                <p>
+                  <span className="text-[#52635c]">Sudut: </span>
+                  <strong className="font-mono text-[#0b4f3a]">
+                    {qibla.bearing}° ({qibla.cardinal})
+                  </strong>
+                </p>
+                <p>
+                  <span className="text-[#52635c]">Jarak ke Ka&apos;bah: </span>
+                  <strong>{qibla.distanceKm.toLocaleString("id-ID")} km</strong>
+                </p>
+              </div>
             </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-[#52635c]">Jarak ke Ka&apos;bah</span>
-              <span className="font-semibold">
-                {qibla.distanceKm.toLocaleString("id-ID")} km
+
+            {/* Mini Visual Qibla Dial for Selected City */}
+            <div className="w-20 h-20 rounded-full border-2 border-[#0b4f3a]/30 bg-[#faf8f3] relative flex items-center justify-center shrink-0">
+              <span className="absolute top-1 text-[9px] font-extrabold text-red-600">
+                U
               </span>
+              <div
+                className="absolute inset-0 flex items-start justify-center"
+                style={{ transform: `rotate(${qibla.bearing}deg)` }}
+              >
+                <div className="flex flex-col items-center mt-2.5">
+                  <div className="w-3.5 h-3.5 rounded-xs bg-[#17231e] border border-[#e5c774]" />
+                  <div className="w-0.5 h-5 bg-[#0b4f3a]" />
+                </div>
+              </div>
+              <div className="w-2 h-2 rounded-full bg-[#c89b3c]" />
             </div>
           </div>
         </div>

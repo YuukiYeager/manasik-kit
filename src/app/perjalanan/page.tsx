@@ -22,6 +22,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { FIRST_AID_MEDICAL_CARDS } from "@/data/haramain";
+import { playSpeech } from "@/lib/audio";
+import HubSubNav from "@/components/HubSubNav";
 
 interface ExpenseItem {
   id: string;
@@ -56,12 +58,7 @@ interface JournalEntry {
 }
 
 function speakArabic(text: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "ar-SA";
-  u.rate = 0.85;
-  window.speechSynthesis.speak(u);
+  void playSpeech(text, "ar");
 }
 
 function convertWibToSaudi(wibHHMM: string): string {
@@ -304,7 +301,8 @@ function PerjalananContent() {
   )}`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <HubSubNav group="alat" />
       <div>
         <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
           <Briefcase className="w-6 h-6 text-[#0b4f3a]" />

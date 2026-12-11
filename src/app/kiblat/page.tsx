@@ -1,41 +1,34 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, Compass, LocateFixed, RotateCw } from "lucide-react";
-import { PRESET_CITIES, computeQiblaInfo } from "@/lib/prayer";
+import Link from "next/link";
+import {
+  CheckCircle2,
+  Compass,
+  Globe2,
+  LocateFixed,
+  RefreshCw,
+  RotateCw,
+} from "lucide-react";
+import { computeQiblaInfo } from "@/lib/prayer";
 import { useAutoLocation } from "@/lib/useAutoLocation";
+import HubSubNav from "@/components/HubSubNav";
 
 interface DeviceOrientationEventWithWebkit extends DeviceOrientationEvent {
   webkitCompassHeading?: number;
 }
 
 export default function KiblatPage() {
-  const { location: autoLoc } = useAutoLocation();
-  const [coords, setCoords] = useState<{ lat: number; lng: number; label: string }>({
-    lat: PRESET_CITIES[3].lat,
-    lng: PRESET_CITIES[3].lng,
-    label: "Mendeteksi lokasi otomatis...",
-  });
-  const [manualOverride, setManualOverride] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (!manualOverride) {
-      setCoords({
-        lat: autoLoc.lat,
-        lng: autoLoc.lng,
-        label: `${autoLoc.name} (Otomatis)`,
-      });
-    }
-  }, [autoLoc.lat, autoLoc.lng, autoLoc.name, manualOverride]);
+  const { location, detecting, statusNote, refreshGps } = useAutoLocation();
+  const [refreshingGps, setRefreshingGps] = useState(false);
   const [heading, setHeading] = useState<number>(0);
   const [sensorActive, setSensorActive] = useState<boolean>(false);
-  const [statusMessage, setStatusMessage] = useState<string>(
-    "Tekan 'Gunakan GPS Saya' & 'Aktifkan Kompas' saat memakai HP."
+  const [compassNote, setCompassNote] = useState<string>(
+    "Ketuk 'Aktifkan Sensor Kompas' di HP, lalu putar badan sampai tanda Ka'bah tepat di atas."
   );
 
-  const qibla = computeQiblaInfo(coords.lat, coords.lng);
+  const qibla = computeQiblaInfo(location.lat, location.lng);
 
-  // Relative angle from phone's top edge to Ka'bah
   const relativeAngle = (qibla.bearing - heading + 360) % 360;
   const shortestDiff =
     relativeAngle > 180 ? relativeAngle - 360 : relativeAngle;
@@ -57,7 +50,11 @@ export default function KiblatPage() {
       }
     };
 
-    window.addEventListener("deviceorientationabsolute", handleOrientation, true);
+    window.addEventListener(
+      "deviceorientationabsolute",
+      handleOrientation,
+      true
+    );
     window.addEventListener("deviceorientation", handleOrientation, true);
     return () => {
       window.removeEventListener(
@@ -78,109 +75,96 @@ export default function KiblatPage() {
         const res = await devOrient.requestPermission();
         if (res === "granted") {
           setSensorActive(true);
-          setStatusMessage(
-            "Sensor kompas aktif! Pegang HP mendatar dan putar hingga panah mengarah ke atas."
+          setCompassNote(
+            "Sensor kompas aktif! Pegang HP mendatar dan putar hingga ikon Ka'bah lurus ke atas."
           );
         } else {
-          setStatusMessage("Izin sensor kompas ditolak.");
+          setCompassNote("Izin sensor kompas ditolak.");
         }
       } catch {
-        setStatusMessage("Gagal meminta izin kompas pada perangkat ini.");
+        setCompassNote("Gagal meminta izin kompas pada perangkat ini.");
       }
     } else {
       setSensorActive(true);
-      setStatusMessage(
-        "Sensor kompas diaktifkan. Jika membuka di laptop/PC, gunakan slider kalibrasi manual di bawah."
+      setCompassNote(
+        "Sensor kompas aktif. Jika membuka di PC/laptop, gunakan slider kalibrasi manual di bawah."
       );
     }
   };
 
-  const fetchGps = () => {
-    if (!navigator.geolocation) {
-      setStatusMessage("Browser tidak mendukung GPS.");
-      return;
-    }
-    setStatusMessage("Mengambil koordinat GPS Anda...");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCoords({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          label: `GPS Anda (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`,
-        });
-        setStatusMessage("Koordinat GPS berhasil diperbarui!");
-      },
-      () => {
-        setStatusMessage(
-          "Tidak bisa mengambil GPS. Anda tetap bisa memilih kota preset di bawah."
-        );
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
+  const handleRefreshGps = async () => {
+    setRefreshingGps(true);
+    await refreshGps();
+    setRefreshingGps(false);
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <HubSubNav group="sholat" />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
             <Compass className="w-6 h-6 text-[#0b4f3a]" />
-            Kompas Arah Kiblat
+            Kompas Kiblat Otomatis
           </h1>
           <p className="text-sm text-[#52635c]">
-            Menghitung arah presisi ke Ka&apos;bah (21.4225° N, 39.8262° E).
+            Arah Ka&apos;bah otomatis menyesuaikan lokasi Anda saat ini tanpa
+            perlu memilih kota.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={fetchGps}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0b4f3a] text-white text-sm font-semibold hover:bg-[#0f6b4e] cursor-pointer"
+            onClick={() => void handleRefreshGps()}
+            disabled={refreshingGps}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#0b4f3a] text-white text-xs sm:text-sm font-bold hover:bg-[#0f6b4e] cursor-pointer disabled:opacity-60"
           >
-            <LocateFixed className="w-4 h-4" />
-            Ambil GPS
+            {refreshingGps ? (
+              <RefreshCw className="w-4 h-4 animate-spin" />
+            ) : (
+              <LocateFixed className="w-4 h-4" />
+            )}
+            <span>Akurkan GPS</span>
           </button>
+
           <button
             type="button"
             onClick={enableCompass}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#c89b3c] text-white text-sm font-semibold hover:bg-[#b5892f] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#c89b3c] text-white text-xs sm:text-sm font-bold hover:bg-[#b5892f] cursor-pointer"
           >
             <RotateCw className="w-4 h-4" />
-            {sensorActive ? "Kompas Aktif" : "Aktifkan Sensor Kompas"}
+            <span>{sensorActive ? "Kompas Aktif" : "Aktifkan Kompas"}</span>
           </button>
+
+          <Link
+            href="/cek-daerah"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-[#e5e0d5] hover:border-[#0b4f3a] text-[#0b4f3a] text-xs sm:text-sm font-bold"
+          >
+            <Globe2 className="w-4 h-4" />
+            <span>Cek Daerah Lain</span>
+          </Link>
         </div>
       </div>
 
-      {/* Preset city buttons */}
-      <div className="flex flex-wrap gap-2">
-        {PRESET_CITIES.map((city) => (
-          <button
-            key={city.id}
-            type="button"
-            onClick={() => {
-              setManualOverride(true);
-              setCoords({ lat: city.lat, lng: city.lng, label: city.name });
-            }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
-              coords.label === city.name
-                ? "bg-[#0b4f3a] text-white border-[#0b4f3a]"
-                : "bg-white text-[#17231e] border-[#e5e0d5]"
+      {/* Auto Location Status Pill */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-emerald-50/80 border border-emerald-200 px-4 py-2.5 rounded-xl text-xs">
+        <span className="font-semibold text-emerald-950 flex items-center gap-2">
+          <span
+            className={`w-2 h-2 rounded-full ${
+              detecting ? "bg-amber-500 animate-pulse" : "bg-emerald-600"
             }`}
-          >
-            {city.name}
-          </button>
-        ))}
+          />
+          {statusNote}
+        </span>
+        <span className="font-mono font-bold text-emerald-900">
+          {qibla.bearing}° {qibla.cardinal} •{" "}
+          {qibla.distanceKm.toLocaleString("id-ID")} km
+        </span>
       </div>
 
-      <p className="text-xs text-[#52635c] bg-white border border-[#e5e0d5] px-4 py-2.5 rounded-xl">
-        {statusMessage}
-      </p>
-
-      {/* Main Compass Card */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
         <div className="lg:col-span-7 bg-white rounded-3xl border border-[#e5e0d5] p-6 sm:p-8 flex flex-col items-center justify-center shadow-xs">
-          {/* Status alignment badge */}
           <div
             className={`mb-5 px-4 py-2 rounded-full text-sm font-bold flex items-center gap-2 transition-colors ${
               isAligned
@@ -204,9 +188,7 @@ export default function KiblatPage() {
             )}
           </div>
 
-          {/* Interactive Compass Dial */}
-          <div className="relative w-72 h-72 sm:w-80 sm:h-80 flex items-center justify-center">
-            {/* Fixed top indicator */}
+          <div className="relative w-68 h-68 sm:w-80 sm:h-80 flex items-center justify-center">
             <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center">
               <div
                 className={`w-3.5 h-3.5 rotate-45 ${
@@ -215,7 +197,6 @@ export default function KiblatPage() {
               />
             </div>
 
-            {/* Rotating Dial (North = 0 rotated by -heading) */}
             <div
               className="w-full h-full rounded-full border-4 border-[#0b4f3a]/20 bg-[#faf8f3] relative shadow-inner transition-transform duration-150 ease-out"
               style={{ transform: `rotate(${-heading}deg)` }}
@@ -233,7 +214,6 @@ export default function KiblatPage() {
                 B
               </span>
 
-              {/* Ka'bah Direction Pointer */}
               <div
                 className="absolute inset-0 flex items-start justify-center"
                 style={{ transform: `rotate(${qibla.bearing}deg)` }}
@@ -247,7 +227,6 @@ export default function KiblatPage() {
               </div>
             </div>
 
-            {/* Center hub */}
             <div className="absolute w-16 h-16 rounded-full bg-[#0b4f3a] text-white flex flex-col items-center justify-center shadow-md border-2 border-[#e5c774]">
               <span className="text-xs font-mono font-bold">
                 {qibla.bearing}°
@@ -256,10 +235,9 @@ export default function KiblatPage() {
             </div>
           </div>
 
-          {/* Manual calibration / desktop preview slider */}
           <div className="w-full max-w-xs mt-6 space-y-1.5">
             <div className="flex items-center justify-between text-xs text-[#52635c]">
-              <span>Arah Hadap HP (Manual / Simulasi)</span>
+              <span>Arah Hadap HP (Simulasi Manual)</span>
               <span className="font-mono font-bold">{heading}°</span>
             </div>
             <input
@@ -276,24 +254,23 @@ export default function KiblatPage() {
           </div>
         </div>
 
-        {/* Side Info Panel */}
         <div className="lg:col-span-5 space-y-4">
           <div className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-3">
             <h2 className="font-bold text-base text-[#17231e]">
-              Informasi Arah Kiblat
+              Detail Lokasi &amp; Kiblat Anda
             </h2>
             <div className="space-y-2.5 text-sm">
-              <div className="flex justify-between py-2 border-b border-[#f0ece3]">
-                <span className="text-[#52635c]">Lokasi Saat Ini</span>
-                <span className="font-semibold text-right">{coords.label}</span>
+              <div className="flex justify-between gap-2 py-2 border-b border-[#f0ece3]">
+                <span className="text-[#52635c]">Lokasi Otomatis</span>
+                <span className="font-bold text-right">{location.name}</span>
               </div>
-              <div className="flex justify-between py-2 border-b border-[#f0ece3]">
-                <span className="text-[#52635c]">Sudut Kiblat (dari Utara)</span>
+              <div className="flex justify-between gap-2 py-2 border-b border-[#f0ece3]">
+                <span className="text-[#52635c]">Sudut Kiblat</span>
                 <span className="font-bold text-[#0b4f3a] font-mono">
                   {qibla.bearing}° ({qibla.cardinal})
                 </span>
               </div>
-              <div className="flex justify-between py-2 border-b border-[#f0ece3]">
+              <div className="flex justify-between gap-2 py-2">
                 <span className="text-[#52635c]">Jarak ke Ka&apos;bah</span>
                 <span className="font-semibold">
                   {qibla.distanceKm.toLocaleString("id-ID")} km
@@ -302,21 +279,13 @@ export default function KiblatPage() {
             </div>
           </div>
 
-          <div className="bg-emerald-50/70 rounded-2xl border border-emerald-200 p-5 space-y-2 text-xs sm:text-sm text-emerald-950">
-            <h3 className="font-bold">Tips Kalibrasi Kompas Akurat</h3>
-            <ul className="list-disc pl-4 space-y-1.5 text-emerald-900">
-              <li>
-                Jauhkan HP dari benda logam berat, magnet casing, atau speaker.
-              </li>
-              <li>
-                Gerakkan HP membentuk angka <strong>8</strong> beberapa kali
-                untuk mengkalibrasi sensor magnetometer.
-              </li>
-              <li>
-                Jika berada di dalam Masjidil Haram, arah kiblat langsung
-                menghadap bangunan Ka&apos;bah.
-              </li>
-            </ul>
+          <div className="bg-emerald-50/70 rounded-2xl border border-emerald-200 p-4 text-xs sm:text-sm text-emerald-950 space-y-1.5">
+            <p className="font-bold">Cara Pakai &amp; Kalibrasi</p>
+            <p>{compassNote}</p>
+            <p className="text-xs text-emerald-900">
+              Gerakkan HP membentuk angka <strong>8</strong> dan jauhkan dari
+              casing bermagnet untuk akurasi maksimal.
+            </p>
           </div>
         </div>
       </div>

@@ -24,12 +24,16 @@ import {
   GATE_DIRECTORY,
   HARAMAIN_TRAIN_GUIDE,
 } from "@/data/haramain";
+import { playSpeech, stopSpeech } from "@/lib/audio";
 
 const CITIES: ("Semua" | DestinationCity)[] = [
   "Semua",
   "Makkah",
   "Madinah",
   "Jeddah",
+  "Thaif",
+  "Wali Songo",
+  "Umroh Plus",
 ];
 
 const CATEGORIES: ("Semua" | DestinationCategory)[] = [
@@ -56,20 +60,15 @@ export default function DestinasiPage() {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
 
   const toggleAudioGuide = (id: string, text: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     if (speakingId === id) {
-      window.speechSynthesis.cancel();
+      stopSpeech();
       setSpeakingId(null);
       return;
     }
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "id-ID";
-    u.rate = 0.96;
-    u.onend = () => setSpeakingId(null);
-    u.onerror = () => setSpeakingId(null);
-    setSpeakingId(id);
-    window.speechSynthesis.speak(u);
+    void playSpeech(text, "id", {
+      onStart: () => setSpeakingId(id),
+      onEnd: () => setSpeakingId((cur) => (cur === id ? null : cur)),
+    });
   };
 
   const filtered = DESTINATIONS.filter((item) => {
