@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import {
   Car,
+  CheckCircle2,
   Clock,
   DoorOpen,
   ExternalLink,
@@ -60,13 +61,35 @@ export default function DestinasiPage() {
   >("Semua");
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [pinnedDestIds, setPinnedDestIds] = useState<string[]>([]);
+  const [visitedMap, setVisitedMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem("manasik_pinned_dest_v1");
       if (saved) setPinnedDestIds(JSON.parse(saved));
+      const savedVisited = localStorage.getItem("manasik_visited_dest_v1");
+      if (savedVisited) setVisitedMap(JSON.parse(savedVisited));
     } catch {}
   }, []);
+
+  const toggleVisited = (id: string) => {
+    setVisitedMap((prev) => {
+      const next = { ...prev };
+      if (next[id]) {
+        delete next[id];
+      } else {
+        next[id] = new Date().toLocaleDateString("id-ID", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        });
+      }
+      try {
+        localStorage.setItem("manasik_visited_dest_v1", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const togglePinDest = (id: string) => {
     setPinnedDestIds((prev) => {
@@ -158,6 +181,29 @@ export default function DestinasiPage() {
       {/* SECTION 1: ZIARAH & AUDIO GUIDE */}
       {section === "ziarah" ? (
         <>
+          {/* Stempel Paspor Ziarah Digital */}
+          <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase text-[#0b4f3a]">
+                🛂 Paspor Ziarah Digital Anda
+              </p>
+              <p className="text-sm font-extrabold text-[#17231e]">
+                {Object.keys(visitedMap).length} / {DESTINATIONS.length} Lokasi
+                Sudah Dikunjungi
+              </p>
+            </div>
+            <div className="w-full sm:w-56 h-2.5 rounded-full bg-white border border-emerald-200 overflow-hidden">
+              <div
+                className="h-full bg-[#0b4f3a] transition-all"
+                style={{
+                  width: `${Math.round(
+                    (Object.keys(visitedMap).length / DESTINATIONS.length) * 100
+                  )}%`,
+                }}
+              />
+            </div>
+          </div>
+
           <div className="bg-white rounded-2xl border border-[#e5e0d5] p-4 space-y-3">
             <div className="relative">
               <Search className="w-4 h-4 text-[#52635c] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -238,6 +284,20 @@ export default function DestinasiPage() {
                         >
                           <Pin className="w-3 h-3" />
                           {pinnedDestIds.includes(item.id) ? "Di-Pin" : "Pin"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleVisited(item.id)}
+                          className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border cursor-pointer ${
+                            visitedMap[item.id]
+                              ? "bg-[#0b4f3a] text-white border-[#0b4f3a]"
+                              : "bg-[#faf8f3] text-[#52635c] border-[#e5e0d5]"
+                          }`}
+                        >
+                          <CheckCircle2 className="w-3 h-3" />
+                          {visitedMap[item.id]
+                            ? `Dikunjungi (${visitedMap[item.id]})`
+                            : "Stempel"}
                         </button>
                       </div>
                       <span className="font-arabic text-base text-[#0b4f3a] shrink-0">

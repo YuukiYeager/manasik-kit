@@ -23,6 +23,7 @@ import {
   FRIDAY_SUNNAH_HARAMAIN,
   HAJJ_GLOSSARY,
   HAJJ_TIMELINE_DAYS,
+  IHRAM_PRODUCT_SAFETY,
   MUSLIMAH_HAID_SCENARIOS,
   SUNNAH_FASTING_ARAFAT,
 } from "@/data/fiqih";
@@ -165,9 +166,10 @@ function PanduanContent() {
   const [mosqueMap, setMosqueMap] = useState<"haram" | "nabawi">("haram");
   const [selectedSpotId, setSelectedSpotId] = useState<string>("hajar-aswad");
 
-  // FAQ & Glossary search
+  // FAQ, Glossary & Ihram Product Safety search
   const [faqSearch, setFaqSearch] = useState("");
   const [glossSearch, setGlossSearch] = useState("");
+  const [ihramProdSearch, setIhramProdSearch] = useState("");
 
   // Muslimah selected scenario
   const [selectedScenarioId, setSelectedScenarioId] = useState(
@@ -209,6 +211,16 @@ function PanduanContent() {
     );
   });
 
+  const filteredIhramProducts = IHRAM_PRODUCT_SAFETY.filter((p) => {
+    const q = ihramProdSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      p.item.toLowerCase().includes(q) ||
+      p.verdict.toLowerCase().includes(q) ||
+      p.detail.toLowerCase().includes(q)
+    );
+  });
+
   const activeScenario =
     MUSLIMAH_HAID_SCENARIOS.find((s) => s.id === selectedScenarioId) ??
     MUSLIMAH_HAID_SCENARIOS[0];
@@ -245,7 +257,7 @@ function PanduanContent() {
           { id: "muslimah", label: "Khusus Muslimah", icon: Heart },
           { id: "glosarium", label: "Kamus Istilah", icon: BookMarked },
           { id: "jumrah", label: "Timeline & Jumrah", icon: Target },
-          { id: "aturan", label: "Aturan & Sunnah", icon: ShieldAlert },
+          { id: "aturan", label: "Aturan, Cek Ihram & Sunnah", icon: ShieldAlert },
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -1019,6 +1031,66 @@ function PanduanContent() {
                   </div>
                   <p className="text-xs sm:text-sm text-[#52635c] leading-relaxed pl-6">
                     {rule.detail}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Cek Barang Aman Saat Ihram (Bebas Parfum/Wewangian) */}
+          <section className="bg-white rounded-3xl border border-[#e5e0d5] p-5 sm:p-6 space-y-4">
+            <div>
+              <h2 className="text-lg font-bold text-[#17231e] flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-[#0b4f3a]" />
+                Cek Barang Harian Saat Ihram (Boleh / Dilarang)
+              </h2>
+              <p className="text-xs sm:text-sm text-[#52635c]">
+                Cari cepat status sabun, lip balm, sunscreen, tisu basah, minyak
+                angin, odol, atau masker saat sedang ber-Ihram.
+              </p>
+            </div>
+
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#52635c] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={ihramProdSearch}
+                onChange={(e) => setIhramProdSearch(e.target.value)}
+                placeholder="Cari barang (mis. sabun, tisu, lip balm, minyak angin, masker, odol)..."
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#faf8f3] border border-[#e5e0d5] text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {filteredIhramProducts.map((p) => (
+                <div
+                  key={p.id}
+                  className={`rounded-2xl border p-4 space-y-1.5 ${
+                    p.status === "dilarang"
+                      ? "bg-red-50/70 border-red-200"
+                      : p.status === "hati-hati"
+                        ? "bg-amber-50/70 border-amber-200"
+                        : "bg-emerald-50/60 border-emerald-200"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-bold text-sm text-[#17231e]">
+                      {p.item}
+                    </h3>
+                    <span
+                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
+                        p.status === "dilarang"
+                          ? "bg-red-600 text-white"
+                          : p.status === "hati-hati"
+                            ? "bg-amber-500 text-white"
+                            : "bg-[#0b4f3a] text-white"
+                      }`}
+                    >
+                      {p.verdict}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#52635c] leading-relaxed">
+                    {p.detail}
                   </p>
                 </div>
               ))}

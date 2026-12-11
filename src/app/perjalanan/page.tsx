@@ -18,6 +18,7 @@ import {
   Send,
   Tag,
   Trash2,
+  Users,
   Volume2,
   Wallet,
 } from "lucide-react";
@@ -56,6 +57,49 @@ interface JournalEntry {
   note: string;
   photoDataUrl?: string | null;
 }
+
+const SAUDI_PHARMACY_GUIDE = [
+  {
+    id: "ph-blister",
+    issue: "Kaki Lecet / Melepuh (Sa'i / Jalan Mina)",
+    tip: "Cuci dengan air bersih, JANGAN pecahkan lepuhan, tempel plester lepuh (hydrocolloid), dan pakai kaos kaki lembut.",
+    ar: "أُرِيدُ لَصْقَاتٍ لِتَقَرُّحَاتِ القَدَمِ (بْلِسْتَر) مِنْ فَضْلِك",
+    latin: "Uriidu lashqaatin litaqarruhaatil qadami (blister) min fadhlik",
+    askId: "Minta plester khusus kaki lecet / melepuh.",
+  },
+  {
+    id: "ph-lips",
+    issue: "Bibir Pecah-Pecah / Mimisan Udara Kering",
+    tip: "Oleskan Vaseline / petroleum jelly TANPA parfum (aman saat Ihram). Jika mimisan, tundukkan kepala sedikit (jangan mendongak) & jepit pangkal hidung 5–10 menit.",
+    ar: "أُرِيدُ فَازْلِين بِدُونِ عِطْر لِلشَّفَاه",
+    latin: "Uriidu Faazliin biduuni 'ithr lisy-syafaah",
+    askId: "Minta Vaseline / pelembap bibir tanpa parfum.",
+  },
+  {
+    id: "ph-cough",
+    issue: "Batuk Kering / Tenggorokan Gatal (AC & Debu)",
+    tip: "Minum air hangat + madu, hindari air Zamzam terlalu dingin, gunakan masker saat di luar ihram (pria).",
+    ar: "عِنْدِي سُعَالٌ جَافّ وَالْتِهَابُ حَلْق، أُرِيدُ دَوَاءً لِلسُّعَال",
+    latin: "'Indii su'aalun jaaff waltihaabu halq, uriidu dawaa-an lis-su'aal",
+    askId: "Saya batuk kering & radang tenggorokan, minta obat batuk / lozenges.",
+  },
+  {
+    id: "ph-muscle",
+    issue: "Kram Betis / Nyeri Lutut & Otot Pegal",
+    tip: "Rendam kaki air hangat di hotel, pijat lembut, perbanyak elektrolit/air putih, dan oles salep pereda nyeri otot.",
+    ar: "عِنْدِي أَلَمٌ فِي العَضَلَاتِ وَالرُّكْبَة، أُرِيدُ كْرِيم مُسَكِّن لِلأَلَم",
+    latin: "'Indii alamun fil 'adhalaati war-rukbah, uriidu kriim musakkin lil-alam",
+    askId: "Otot & lutut saya nyeri, minta krim/salep pereda nyeri otot.",
+  },
+  {
+    id: "ph-diarrhea",
+    issue: "Diare / Sakit Perut & Dehidrasi (Oralit)",
+    tip: "Segera minum larutan oralit (ORS) setiap habis buang air agar tidak lemas, hindari makanan pedas & es.",
+    ar: "عِنْدِي إِسْهَال، أُرِيدُ مَحْلُول جَفَاف (أُورَالِيت) وَدَوَاءً لِلْإِسْهَال",
+    latin: "'Indii ishaal, uriidu mahluul jafaaf (ORS) wa dawaa-an lil-ishaal",
+    askId: "Saya diare, minta cairan oralit (ORS) dan obat diare.",
+  },
+];
 
 function speakArabic(text: string) {
   void playSpeech(text, "ar");
@@ -110,7 +154,7 @@ function PerjalananContent() {
       : "budget"
   );
 
-  // 1. Budget & Bargain
+  // 1. Budget, Bargain & Group Split Bill
   const [sarRate, setSarRate] = useState(4300);
   const [totalBudgetSar, setTotalBudgetSar] = useState(1500);
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
@@ -118,6 +162,9 @@ function PerjalananContent() {
   const [expCat, setExpCat] = useState("Oleh-oleh & Kurma");
   const [expSar, setExpSar] = useState("");
   const [askingPriceSar, setAskingPriceSar] = useState("100");
+  const [splitTitle, setSplitTitle] = useState("Makan Al-Baik / Taksi Bareng");
+  const [splitTotalSar, setSplitTotalSar] = useState("120");
+  const [splitPeople, setSplitPeople] = useState("4");
 
   // 2. Gifts & Luggage
   const [gifts, setGifts] = useState<GiftItem[]>([]);
@@ -140,13 +187,18 @@ function PerjalananContent() {
   const [jPhoto, setJPhoto] = useState<string | null>(null);
   const [journalCopied, setJournalCopied] = useState(false);
 
-  // 5. Family Safe Update & Dual Clock
+  // 5. Family Safe Update, Dual Clock & WA Farewell / Return Templates
   const [now, setNow] = useState<Date>(() => new Date());
   const [familyPhone, setFamilyPhone] = useState("");
   const [familyCity, setFamilyCity] = useState("Makkah Al-Mukarramah");
   const [familyActivity, setFamilyActivity] = useState(
     "baru selesai sholat berjamaah & berdoa di Masjidil Haram"
   );
+  const [pilgrimSenderName, setPilgrimSenderName] = useState("");
+  const [farewellMode, setFarewellMode] = useState<"berangkat" | "pulang">(
+    "berangkat"
+  );
+  const [farewellCopied, setFarewellCopied] = useState(false);
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
@@ -202,6 +254,11 @@ function PerjalananContent() {
   const spentSar = expenses.reduce((sum, x) => sum + x.sar, 0);
   const remainSar = totalBudgetSar - spentSar;
   const askingNum = Math.max(0, parseFloat(askingPriceSar) || 0);
+  const splitTotalNum = Math.max(0, parseFloat(splitTotalSar) || 0);
+  const splitPeopleNum = Math.max(1, parseInt(splitPeople, 10) || 1);
+  const splitPerPersonSar = splitTotalNum / splitPeopleNum;
+  const splitPerPersonIdr = Math.round(splitPerPersonSar * sarRate);
+  const splitWaText = `Patungan ${splitTitle || "Rombongan"}\nTotal: ${splitTotalNum} SAR (Rp ${Math.round(splitTotalNum * sarRate).toLocaleString("id-ID")})\nDibagi ${splitPeopleNum} orang = ${splitPerPersonSar.toFixed(1)} SAR / orang (≈ Rp ${splitPerPersonIdr.toLocaleString("id-ID")}).`;
 
   // Gifts & Luggage calculations
   const addGift = (e: React.FormEvent) => {
@@ -299,6 +356,15 @@ function PerjalananContent() {
   const waSafeUrl = `https://wa.me/${waFamilyDigits}?text=${encodeURIComponent(
     safeUpdateText
   )}`;
+
+  const farewellText =
+    farewellMode === "berangkat"
+      ? `Assalamu'alaikum warahmatullahi wabarakatuh 🕋\n\nDengan memohon ridha Allah SWT, saya ${
+          pilgrimSenderName.trim() || "(Nama Anda)"
+        } memohon doa restu dan dibukakan pintu maaf lahir batin, insya Allah akan berangkat menunaikan ibadah ke Tanah Suci.\n\nJika ada titipan doa yang ingin dipanjatkan di depan Ka'bah / Raudhah, silakan balas pesan ini. Semoga Allah memanggil kita semua ke Baitullah dalam keadaan sehat & berkah. Aamiin 🤲`
+      : `Assalamu'alaikum warahmatullahi wabarakatuh 🤲\n\nAlhamdulillah, saya ${
+          pilgrimSenderName.trim() || "(Nama Anda)"
+        } telah tiba kembali dengan selamat di tanah air setelah menunaikan ibadah di Tanah Suci.\n\nTerima kasih atas segala doa dan dukungannya selama perjalanan. Semoga Allah menerima ibadah kita dan menjadikannya Haji/Umroh yang mabrur serta menyegerakan saudara-saudara semua menyusul ke Baitullah. Aamiin.`;
 
   return (
     <div className="space-y-5">
@@ -472,6 +538,68 @@ function PerjalananContent() {
                 <Plus className="w-4 h-4" /> Tambah Pengeluaran
               </button>
             </form>
+
+            {/* Kalkulator Patungan / Split Bill Rombongan */}
+            <div className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-3">
+              <h3 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                <Users className="w-5 h-5 text-[#0b4f3a]" />
+                Kalkulator Patungan / Split Bill Rombongan
+              </h3>
+              <input
+                type="text"
+                value={splitTitle}
+                onChange={(e) => setSplitTitle(e.target.value)}
+                placeholder="Keperluan (mis. Makan Al-Baik / Sewa GMC)"
+                className="w-full px-3 py-2 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs"
+              />
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div>
+                  <label className="font-bold text-[#52635c] block mb-1">
+                    Total Tagihan (SAR)
+                  </label>
+                  <input
+                    type="number"
+                    value={splitTotalSar}
+                    onChange={(e) => setSplitTotalSar(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-[#52635c] block mb-1">
+                    Jumlah Orang
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={splitPeople}
+                    onChange={(e) => setSplitPeople(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] font-mono font-bold"
+                  />
+                </div>
+              </div>
+              <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-bold text-[#52635c] block">
+                    Per Orang:
+                  </span>
+                  <span className="text-lg font-mono font-extrabold text-[#0b4f3a]">
+                    {splitPerPersonSar.toFixed(1)} SAR
+                  </span>
+                  <span className="text-xs font-bold text-[#8a6518] block">
+                    ≈ Rp {splitPerPersonIdr.toLocaleString("id-ID")}
+                  </span>
+                </div>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(splitWaText)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold shrink-0"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  Bagikan WA
+                </a>
+              </div>
+            </div>
           </div>
 
           {/* Budget Overview & Expense List */}
@@ -874,6 +1002,50 @@ function PerjalananContent() {
             </div>
           </div>
 
+          {/* Panduan Keluhan Umum & Kalimat Apotek Nahdi / Al-Dawaa */}
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#17231e] flex items-center gap-2">
+                <Pill className="w-5 h-5 text-[#c89b3c]" />
+                Keluhan Umum Tanah Suci &amp; Kalimat Beli Obat di Apotek Saudi
+              </h2>
+              <p className="text-xs sm:text-sm text-[#52635c]">
+                Penanganan cepat kaki lecet, bibir pecah, batuk kering, kram,
+                dan diare — ketuk tombol suara saat di Apotek Nahdi / Al-Dawaa.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {SAUDI_PHARMACY_GUIDE.map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-bold text-sm sm:text-base text-[#17231e]">
+                      {item.issue}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => speakArabic(item.ar)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#0b4f3a] text-white text-xs font-bold shrink-0 cursor-pointer"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" /> Suara Apotek
+                    </button>
+                  </div>
+                  <p className="text-xs text-[#52635c] leading-relaxed">
+                    <strong>Penanganan:</strong> {item.tip}
+                  </p>
+                  <p className="font-arabic text-xl text-right bg-[#faf8f3] p-3 rounded-xl border border-[#f0ece3]">
+                    {item.ar}
+                  </p>
+                  <p className="text-[11px] italic text-[#0b4f3a]">
+                    {item.latin} — ({item.askId})
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
           {/* First Aid + Arabic Medical Cards */}
           <section className="space-y-3">
             <h2 className="text-lg font-bold text-[#17231e] flex items-center gap-2">
@@ -1153,6 +1325,86 @@ function PerjalananContent() {
               >
                 <Send className="w-4 h-4" />
                 Kirim Kabar Aman via WhatsApp
+              </a>
+            </div>
+          </div>
+
+          {/* Generator Pesan WA Pamitan Berangkat & Ucapan Pulang Mabrur */}
+          <div className="lg:col-span-12 bg-white rounded-3xl border border-[#e5e0d5] p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                  <MessageCircle className="w-5 h-5 text-[#c89b3c]" />
+                  Generator Pesan WA Pamitan Berangkat &amp; Pulang Mabrur
+                </h2>
+                <p className="text-xs text-[#52635c]">
+                  Siapkan teks sopan untuk dikirim ke keluarga besar &amp; grup
+                  kantor sebelum terbang maupun setibanya di tanah air.
+                </p>
+              </div>
+              <div className="inline-flex rounded-xl bg-[#faf8f3] border border-[#e5e0d5] p-1">
+                <button
+                  type="button"
+                  onClick={() => setFarewellMode("berangkat")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                    farewellMode === "berangkat"
+                      ? "bg-[#0b4f3a] text-white"
+                      : "text-[#52635c]"
+                  }`}
+                >
+                  Pamitan Berangkat
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFarewellMode("pulang")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                    farewellMode === "pulang"
+                      ? "bg-[#0b4f3a] text-white"
+                      : "text-[#52635c]"
+                  }`}
+                >
+                  Ucapan Pulang Mabrur
+                </button>
+              </div>
+            </div>
+
+            <input
+              type="text"
+              value={pilgrimSenderName}
+              onChange={(e) => setPilgrimSenderName(e.target.value)}
+              placeholder="Nama Anda & keluarga (mis. Ahmad & Keluarga)"
+              className="w-full sm:max-w-md px-3.5 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-sm"
+            />
+
+            <div className="bg-[#faf8f3] border border-[#e5e0d5] rounded-2xl p-4 text-xs sm:text-sm whitespace-pre-line text-[#17231e] leading-relaxed">
+              {farewellText}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(farewellText).catch(() => {});
+                  setFarewellCopied(true);
+                  setTimeout(() => setFarewellCopied(false), 1800);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#f6ecd2] text-[#7a5811] text-xs font-bold cursor-pointer"
+              >
+                {farewellCopied ? (
+                  <Check className="w-4 h-4" />
+                ) : (
+                  <Copy className="w-4 h-4" />
+                )}
+                {farewellCopied ? "Tersalin!" : "Salin Teks"}
+              </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(farewellText)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+              >
+                <Send className="w-4 h-4" />
+                Kirim ke WhatsApp
               </a>
             </div>
           </div>

@@ -4,11 +4,14 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Award,
+  Bell,
   BookOpenCheck,
+  Bus,
   CheckCircle2,
   HeartHandshake,
   MessageCircle,
   Plane,
+  Play,
   Plus,
   Repeat,
   RotateCcw,
@@ -18,7 +21,10 @@ import {
   Volume2,
 } from "lucide-react";
 import {
+  BUS_TRAVEL_PLAYLIST,
   DZIKIR_PAGI_PETANG,
+  DZIKIR_SETELAH_SHOLAT,
+  JAMAK_QASHAR_WIZARD,
   MANASIK_QUIZ,
   MUSAFIR_AIRPLANE_GUIDE,
   RAUDHAH_BAQI_GUIDE,
@@ -66,10 +72,28 @@ function IbadahContent() {
   const [prayerText, setPrayerText] = useState("");
   const [targetPlace, setTargetPlace] = useState(TARGET_PLACES[0]);
 
-  // 2. Tasbih Digital
+  // 2. Tasbih Digital, Dzikir Pagi/Petang/Ba'da Sholat & Pengingat
   const [tasbihCount, setTasbihCount] = useState(0);
   const [tasbihTarget, setTasbihTarget] = useState<33 | 100 | 0>(33);
   const [tasbihLabel, setTasbihLabel] = useState("Subhanallah (سُبْحَانَ اللهِ)");
+  const [dzikirMode, setDzikirMode] = useState<"pagi" | "petang" | "sholat">(
+    "pagi"
+  );
+  const [dzikirProgress, setDzikirProgress] = useState<Record<string, number>>(
+    {}
+  );
+  const [remMorningOn, setRemMorningOn] = useState(false);
+  const [remMorningTime, setRemMorningTime] = useState("05:30");
+  const [remEveningOn, setRemEveningOn] = useState(false);
+  const [remEveningTime, setRemEveningTime] = useState("16:15");
+  const [remAfterPrayerOn, setRemAfterPrayerOn] = useState(false);
+  const [remBanner, setRemBanner] = useState("");
+  const [playlistActiveIdx, setPlaylistActiveIdx] = useState<number | null>(
+    null
+  );
+
+  // 3. Jamak-Qashar Wizard
+  const [jqScenarioId, setJqScenarioId] = useState(JAMAK_QASHAR_WIZARD[0].id);
 
   // 4. Khatam Al-Quran Tracker
   const [tripDays, setTripDays] = useState(9);
@@ -105,10 +129,170 @@ function IbadahContent() {
       if (savedJuz) setCompletedJuz(JSON.parse(savedJuz));
       const savedTasbih = localStorage.getItem("manasik_tasbih_count");
       if (savedTasbih) setTasbihCount(Number(savedTasbih) || 0);
+      const savedDzRem = localStorage.getItem("manasik_dzikir_reminders_v1");
+      if (savedDzRem) {
+        const parsed = JSON.parse(savedDzRem);
+        if (typeof parsed.morningOn === "boolean") setRemMorningOn(parsed.morningOn);
+        if (parsed.morningTime) setRemMorningTime(parsed.morningTime);
+        if (typeof parsed.eveningOn === "boolean") setRemEveningOn(parsed.eveningOn);
+        if (parsed.eveningTime) setRemEveningTime(parsed.eveningTime);
+        if (typeof parsed.afterPrayerOn === "boolean") setRemAfterPrayerOn(parsed.afterPrayerOn);
+      }
+      const savedDzProg = localStorage.getItem("manasik_dzikir_prog_today");
+      if (savedDzProg) {
+        const parsed = JSON.parse(savedDzProg) as {
+          date: string;
+          counts: Record<string, number>;
+        };
+        if (parsed.date === new Date().toDateString()) {
+          setDzikirProgress(parsed.counts || {});
+        }
+      }
     } catch {
       // ignore
     }
   }, []);
+
+  // Save reminder settings & check every 30s
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "manasik_dzikir_reminders_v1",
+        JSON.stringify({
+          morningOn: remMorningOn,
+          morningTime: remMorningTime,
+          eveningOn: remEveningOn,
+          eveningTime: remEveningTime,
+          afterPrayerOn: remAfterPrayerOn,
+        })
+      );
+    } catch {}
+  }, [remMorningOn, remMorningTime, remEveningOn, remEveningTime, remAfterPrayerOn]);
+
+  useEffect(() => {
+    if (!remMorningOn && !remEveningOn) return;
+    const firedSet = new Set<string>();
+    const check = () => {
+      const d = new Date();
+      const hhmm = `${String(d.getHours()).padStart(2, "0")}:${String(
+        d.getMinutes()
+      ).padStart(2, "0")}`;
+      const dayKey = d.toDateString();
+
+      const trigger = (key: string, title: string, body: string) => {
+        if (firedSet.has(`${dayKey}-${key}`)) return;
+        firedSet.add(`${dayKey}-${key}`);
+        setRemBanner(`${title} — ${body}`);
+        if (
+          typeof Notification !== "undefined" &&
+          Notification.permission === "granted"
+        ) {
+          new Notification(title, { body, icon: "/icon.svg" });
+        }
+      };
+
+      if (remMorningOn && hhmm === remMorningTime) {
+        trigger(
+          "pagi",
+          "Pengingat Dzikir Pagi",
+          "Waktunya membaca Dzikir Pagi untuk penjagaan diri & keberkahan hari ini."
+        );
+      }
+      if (remEveningOn && hhmm === remEveningTime) {
+        trigger(
+          "petang",
+          "Pengingat Dzikir Petang",
+          "Waktunya membaca Dzikir Petang (ba'da Ashar) sebelum Maghrib."
+        );
+      }
+    };
+    check();
+    const timer = setInterval(check, 30000);
+    return () => clearInterval(timer);
+  }, [remMorningOn, remMorningTime, remEveningOn, remEveningTime]);
+
+  const requestNotifPermission = () => {
+    if (
+      typeof Notification !== "undefined" &&
+      Notification.permission === "default"
+    ) {
+      void Notification.requestPermission();
+    }
+  };
+
+  const tapDzikirItem = (id: string, maxRepeat: number) => {
+    setDzikirProgress((prev) => {
+      const nextVal = Math.min(maxRepeat, (prev[id] || 0) + 1);
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate(nextVal === maxRepeat ? [80, 40, 80] : 20);
+      }
+      const next = { ...prev, [id]: nextVal };
+      try {
+        localStorage.setItem(
+          "manasik_dzikir_prog_today",
+          JSON.stringify({ date: new Date().toDateString(), counts: next })
+        );
+      } catch {}
+      return next;
+    });
+  };
+
+  const resetDzikirMode = () => {
+    const ids = visibleDzikirList.map((d) => d.id);
+    setDzikirProgress((prev) => {
+      const next = { ...prev };
+      for (const id of ids) delete next[id];
+      try {
+        localStorage.setItem(
+          "manasik_dzikir_prog_today",
+          JSON.stringify({ date: new Date().toDateString(), counts: next })
+        );
+      } catch {}
+      return next;
+    });
+  };
+
+  const playBusPlaylistFrom = (startIdx: number) => {
+    if (startIdx >= BUS_TRAVEL_PLAYLIST.length) {
+      setPlaylistActiveIdx(null);
+      setPlayingText("");
+      return;
+    }
+    const track = BUS_TRAVEL_PLAYLIST[startIdx];
+    setPlaylistActiveIdx(startIdx);
+    setPlayingText(track.arabic);
+    void playSpeech(track.arabic, "ar", {
+      rate: audioRate,
+      loop: false,
+      onEnd: () => {
+        setPlaylistActiveIdx((cur) => {
+          if (cur === startIdx) {
+            const nextIdx = startIdx + 1;
+            if (nextIdx < BUS_TRAVEL_PLAYLIST.length) {
+              setTimeout(() => playBusPlaylistFrom(nextIdx), 500);
+              return nextIdx;
+            }
+            setPlayingText("");
+            return null;
+          }
+          return cur;
+        });
+      },
+    });
+  };
+
+  const visibleDzikirList =
+    dzikirMode === "sholat"
+      ? DZIKIR_SETELAH_SHOLAT
+      : DZIKIR_PAGI_PETANG.filter(
+          (d) => d.time === "pagi-petang" || d.time === dzikirMode
+        );
+  const doneDzikirCount = visibleDzikirList.filter(
+    (d) => (dzikirProgress[d.id] || 0) >= d.repeat
+  ).length;
+  const activeJq =
+    JAMAK_QASHAR_WIZARD.find((s) => s.id === jqScenarioId) ??
+    JAMAK_QASHAR_WIZARD[0];
 
   const saveTitipan = (next: TitipanDoa[]) => {
     setTitipanList(next);
@@ -184,8 +368,8 @@ function IbadahContent() {
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar bg-white p-1.5 rounded-2xl border border-[#e5e0d5]">
         {[
           { id: "titipan", label: "Titipan Doa" },
-          { id: "tasbih", label: "Tasbih & Dzikir" },
-          { id: "jenazah", label: "Jenazah & Pesawat" },
+          { id: "tasbih", label: "Dzikir Pagi/Petang & Sholat" },
+          { id: "jenazah", label: "Jenazah & Jamak-Qashar" },
           { id: "raudhah", label: "Raudhah & Khatam" },
           { id: "kuis", label: "Kuis Manasik" },
         ].map((item) => (
@@ -375,10 +559,368 @@ function IbadahContent() {
         </div>
       ) : null}
 
-      {/* TAB 2: TASBIH DIGITAL & DZIKIR PAGI/PETANG */}
+      {/* TAB 2: DZIKIR PAGI/PETANG, DZIKIR BA'DA SHOLAT, PENGINGAT, TASBIH & PLAYLIST BUS */}
       {tab === "tasbih" ? (
         <div className="space-y-6">
+          {/* Pengingat Dzikir Pagi, Petang & Ba'da Sholat */}
+          <section className="bg-white rounded-3xl border border-[#e5e0d5] p-5 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                  <Bell className="w-5 h-5 text-[#c89b3c]" />
+                  Pengingat Dzikir Pagi, Petang &amp; Setelah Sholat
+                </h2>
+                <p className="text-xs text-[#52635c]">
+                  Aktifkan pengingat otomatis agar tidak terlewat membaca dzikir
+                  penjagaan diri di Tanah Suci maupun di rumah.
+                </p>
+              </div>
+              {remAfterPrayerOn ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    requestNotifPermission();
+                    setRemBanner(
+                      "Pengingat 5 menit setelah salam aktif — siap membaca Dzikir Setelah Sholat!"
+                    );
+                    setTimeout(() => {
+                      const msg =
+                        "Waktunya Dzikir Setelah Sholat Fardhu (Istighfar, Tasbih 33x, Tahmid 33x, Takbir 33x & Ayat Kursi).";
+                      setRemBanner(msg);
+                      if (
+                        typeof Notification !== "undefined" &&
+                        Notification.permission === "granted"
+                      ) {
+                        new Notification("Dzikir Setelah Sholat", {
+                          body: msg,
+                          icon: "/icon.svg",
+                        });
+                      }
+                    }, 5 * 60 * 1000);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[#0b4f3a] text-xs font-bold cursor-pointer"
+                >
+                  + Ingatkan 5 Menit Lagi (Usai Sholat)
+                </button>
+              ) : null}
+            </div>
+
+            {remBanner ? (
+              <div className="bg-emerald-50 border border-emerald-300 text-emerald-950 p-3 rounded-xl text-xs font-semibold flex items-center justify-between gap-2">
+                <span>{remBanner}</span>
+                <button
+                  type="button"
+                  onClick={() => setRemBanner("")}
+                  className="underline font-bold cursor-pointer"
+                >
+                  Tutup
+                </button>
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-2xl bg-[#faf8f3] border border-[#e5e0d5] p-3.5 space-y-2">
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="text-xs font-bold text-[#17231e]">
+                    ☀️ Dzikir Pagi
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={remMorningOn}
+                    onChange={(e) => {
+                      setRemMorningOn(e.target.checked);
+                      if (e.target.checked) requestNotifPermission();
+                    }}
+                    className="w-4 h-4 accent-[#0b4f3a]"
+                  />
+                </label>
+                <input
+                  type="time"
+                  value={remMorningTime}
+                  onChange={(e) => setRemMorningTime(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#e5e0d5] bg-white font-mono text-xs font-bold"
+                />
+              </div>
+
+              <div className="rounded-2xl bg-[#faf8f3] border border-[#e5e0d5] p-3.5 space-y-2">
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="text-xs font-bold text-[#17231e]">
+                    🌇 Dzikir Petang
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={remEveningOn}
+                    onChange={(e) => {
+                      setRemEveningOn(e.target.checked);
+                      if (e.target.checked) requestNotifPermission();
+                    }}
+                    className="w-4 h-4 accent-[#0b4f3a]"
+                  />
+                </label>
+                <input
+                  type="time"
+                  value={remEveningTime}
+                  onChange={(e) => setRemEveningTime(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#e5e0d5] bg-white font-mono text-xs font-bold"
+                />
+              </div>
+
+              <div className="rounded-2xl bg-[#faf8f3] border border-[#e5e0d5] p-3.5 space-y-2">
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="text-xs font-bold text-[#17231e]">
+                    🕌 Ba&apos;da Sholat
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={remAfterPrayerOn}
+                    onChange={(e) => {
+                      setRemAfterPrayerOn(e.target.checked);
+                      if (e.target.checked) requestNotifPermission();
+                    }}
+                    className="w-4 h-4 accent-[#0b4f3a]"
+                  />
+                </label>
+                <p className="text-[11px] text-[#52635c]">
+                  Aktifkan untuk tombol pengingat cepat 5 menit setelah salam.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* Dzikir Pagi / Petang / Setelah Sholat Interactive Reader */}
+          <section className="space-y-3.5">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="inline-flex rounded-2xl bg-white border border-[#e5e0d5] p-1 self-start">
+                {(
+                  [
+                    { id: "pagi", label: "☀️ Dzikir Pagi" },
+                    { id: "petang", label: "🌇 Dzikir Petang" },
+                    { id: "sholat", label: "🕌 Setelah Sholat" },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setDzikirMode(m.id)}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                      dzikirMode === m.id
+                        ? "bg-[#0b4f3a] text-white"
+                        : "text-[#52635c] hover:bg-[#faf8f3]"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-bold text-[#0b4f3a] mr-1">
+                  Selesai: {doneDzikirCount}/{visibleDzikirList.length}
+                </span>
+                <div className="inline-flex rounded-xl bg-white border border-[#e5e0d5] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setAudioRate(1)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                      audioRate === 1
+                        ? "bg-[#0b4f3a] text-white"
+                        : "text-[#52635c]"
+                    }`}
+                  >
+                    1x
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAudioRate(0.75)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                      audioRate === 0.75
+                        ? "bg-[#0b4f3a] text-white"
+                        : "text-[#52635c]"
+                    }`}
+                  >
+                    Pelan 0.75x
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAudioLoop((v) => !v)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                    audioLoop
+                      ? "bg-[#f6ecd2] text-[#7a5811] border-[#c89b3c]"
+                      : "bg-white text-[#52635c] border-[#e5e0d5]"
+                  }`}
+                >
+                  <Repeat className="w-3.5 h-3.5" />
+                  {audioLoop ? "Loop Aktif" : "Loop"}
+                </button>
+                <button
+                  type="button"
+                  onClick={resetDzikirMode}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white border border-[#e5e0d5] text-xs font-bold text-[#52635c] cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" /> Reset
+                </button>
+                {playingText ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopSpeech();
+                      setPlayingText("");
+                      setPlaylistActiveIdx(null);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-bold cursor-pointer"
+                  >
+                    <Square className="w-3 h-3 fill-current" /> Stop
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {visibleDzikirList.map((dz) => {
+                const isPlaying = playingText === dz.arabic;
+                const currentCount = dzikirProgress[dz.id] || 0;
+                const isDone = currentCount >= dz.repeat;
+                return (
+                  <div
+                    key={dz.id}
+                    className={`rounded-2xl border p-5 space-y-2.5 transition-colors ${
+                      isDone
+                        ? "bg-emerald-50/70 border-emerald-300"
+                        : "bg-white border-[#e5e0d5]"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-bold text-base text-[#17231e]">
+                          {dz.title}
+                        </h3>
+                        <span className="text-xs font-bold text-[#8a6518]">
+                          Target: {dz.repeat}x{" "}
+                          {isDone ? "• Selesai ✓" : ""}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => tapDzikirItem(dz.id, dz.repeat)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-mono font-extrabold border cursor-pointer ${
+                            isDone
+                              ? "bg-[#0b4f3a] text-white border-[#0b4f3a]"
+                              : "bg-[#f6ecd2] text-[#7a5811] border-[#c89b3c]"
+                          }`}
+                        >
+                          {isDone
+                            ? `✓ ${dz.repeat}/${dz.repeat}`
+                            : `Ketuk ${currentCount}/${dz.repeat}`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => speakArabic(dz.arabic)}
+                          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                            isPlaying
+                              ? "bg-red-600 text-white"
+                              : "bg-emerald-50 text-[#0b4f3a]"
+                          }`}
+                        >
+                          {isPlaying ? (
+                            <Square className="w-3.5 h-3.5 fill-current" />
+                          ) : (
+                            <Volume2 className="w-4 h-4" />
+                          )}{" "}
+                          {isPlaying ? "Stop" : "Audio"}
+                        </button>
+                      </div>
+                    </div>
+                    <p className="font-arabic text-2xl text-right bg-[#faf8f3] p-4 rounded-xl border border-[#f0ece3]">
+                      {dz.arabic}
+                    </p>
+                    <p className="text-xs sm:text-sm italic text-[#0b4f3a]">
+                      {dz.latin}
+                    </p>
+                    <p className="text-xs sm:text-sm text-[#52635c]">
+                      {dz.translation}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Playlist Audio Perjalanan Bus (Putar Beruntun) */}
+          <section className="bg-white rounded-3xl border border-[#e5e0d5] p-5 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                  <Bus className="w-5 h-5 text-[#0b4f3a]" />
+                  Playlist Audio Perjalanan Bus (Putar Beruntun)
+                </h2>
+                <p className="text-xs text-[#52635c]">
+                  Cocok diputar otomatis di dalam bus Madinah↔Makkah atau saat
+                  perjalanan ziarah.
+                </p>
+              </div>
+              {playlistActiveIdx !== null ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeech();
+                    setPlaylistActiveIdx(null);
+                    setPlayingText("");
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold cursor-pointer"
+                >
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                  Hentikan Playlist
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => playBusPlaylistFrom(0)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0b4f3a] hover:bg-[#0f6b4e] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  Putar Semua Beruntun
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {BUS_TRAVEL_PLAYLIST.map((track, idx) => {
+                const active = playlistActiveIdx === idx;
+                return (
+                  <button
+                    key={track.id}
+                    type="button"
+                    onClick={() => playBusPlaylistFrom(idx)}
+                    className={`text-left p-3.5 rounded-2xl border transition-colors cursor-pointer ${
+                      active
+                        ? "bg-emerald-50 border-[#0b4f3a]"
+                        : "bg-[#faf8f3] border-[#e5e0d5] hover:border-[#0b4f3a]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-xs sm:text-sm text-[#17231e]">
+                        {track.title}
+                      </span>
+                      <span className="text-[11px] font-bold text-[#0b4f3a] shrink-0">
+                        {active ? "🔊 Diputar..." : "▶ Putar"}
+                      </span>
+                    </div>
+                    <p className="text-[11px] italic text-[#52635c] mt-1 line-clamp-1">
+                      {track.latin}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Tasbih Digital Bebas */}
           <div className="bg-white rounded-3xl border border-[#e5e0d5] p-6 flex flex-col items-center text-center space-y-4">
+            <h2 className="font-bold text-base text-[#17231e]">
+              Tasbih Digital Bebas
+            </h2>
             <div className="flex flex-wrap justify-center gap-1.5">
               {[
                 "Subhanallah (سُبْحَانَ اللهِ)",
@@ -457,111 +999,6 @@ function IbadahContent() {
               </button>
             </div>
           </div>
-
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-bold text-[#17231e]">
-                Dzikir Pagi &amp; Petang Pilihan
-              </h2>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <div className="inline-flex rounded-xl bg-white border border-[#e5e0d5] p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setAudioRate(1)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                      audioRate === 1
-                        ? "bg-[#0b4f3a] text-white"
-                        : "text-[#52635c]"
-                    }`}
-                  >
-                    1x
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAudioRate(0.75)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                      audioRate === 0.75
-                        ? "bg-[#0b4f3a] text-white"
-                        : "text-[#52635c]"
-                    }`}
-                  >
-                    Pelan 0.75x
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setAudioLoop((v) => !v)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
-                    audioLoop
-                      ? "bg-[#f6ecd2] text-[#7a5811] border-[#c89b3c]"
-                      : "bg-white text-[#52635c] border-[#e5e0d5]"
-                  }`}
-                >
-                  <Repeat className="w-3.5 h-3.5" />
-                  {audioLoop ? "Loop Aktif" : "Loop"}
-                </button>
-                {playingText ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      stopSpeech();
-                      setPlayingText("");
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-bold cursor-pointer"
-                  >
-                    <Square className="w-3 h-3 fill-current" /> Stop
-                  </button>
-                ) : null}
-              </div>
-            </div>
-            <div className="space-y-3">
-              {DZIKIR_PAGI_PETANG.map((dz) => {
-                const isPlaying = playingText === dz.arabic;
-                return (
-                <div
-                  key={dz.id}
-                  className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-2.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h3 className="font-bold text-base text-[#17231e]">
-                        {dz.title}
-                      </h3>
-                      <span className="text-xs font-bold text-[#8a6518]">
-                        Dibaca {dz.repeat}x
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => speakArabic(dz.arabic)}
-                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-                        isPlaying
-                          ? "bg-red-600 text-white"
-                          : "bg-emerald-50 text-[#0b4f3a]"
-                      }`}
-                    >
-                      {isPlaying ? (
-                        <Square className="w-3.5 h-3.5 fill-current" />
-                      ) : (
-                        <Volume2 className="w-4 h-4" />
-                      )}{" "}
-                      {isPlaying ? "Stop" : "Audio"}
-                    </button>
-                  </div>
-                  <p className="font-arabic text-2xl text-right bg-[#faf8f3] p-4 rounded-xl border border-[#f0ece3]">
-                    {dz.arabic}
-                  </p>
-                  <p className="text-xs sm:text-sm italic text-[#0b4f3a]">
-                    {dz.latin}
-                  </p>
-                  <p className="text-xs sm:text-sm text-[#52635c]">
-                    {dz.translation}
-                  </p>
-                </div>
-                );
-              })}
-            </div>
-          </section>
         </div>
       ) : null}
 
@@ -607,6 +1044,49 @@ function IbadahContent() {
                   <p className="text-xs text-[#52635c]">{st.note}</p>
                 </div>
               ))}
+            </div>
+          </section>
+
+          {/* Wizard Interaktif Sholat Jamak & Qashar */}
+          <section className="bg-white rounded-3xl border border-[#e5e0d5] p-5 sm:p-6 space-y-4">
+            <div>
+              <h2 className="text-lg font-bold text-[#17231e] flex items-center gap-2">
+                <Plane className="w-5 h-5 text-[#0b4f3a]" />
+                Wizard Interaktif Sholat Jamak &amp; Qashar
+              </h2>
+              <p className="text-xs sm:text-sm text-[#52635c]">
+                Pilih kondisi perjalanan Anda saat ini untuk langsung melihat
+                ketentuan rakaat &amp; tata caranya:
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {JAMAK_QASHAR_WIZARD.map((sc) => (
+                <button
+                  key={sc.id}
+                  type="button"
+                  onClick={() => setJqScenarioId(sc.id)}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                    activeJq.id === sc.id
+                      ? "bg-[#0b4f3a] text-white border-[#0b4f3a]"
+                      : "bg-[#faf8f3] text-[#17231e] border-[#e5e0d5]"
+                  }`}
+                >
+                  {sc.label}
+                </button>
+              ))}
+            </div>
+            <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-4 space-y-2">
+              <p className="font-extrabold text-sm sm:text-base text-[#0b4f3a]">
+                {activeJq.ruling}
+              </p>
+              <p className="text-xs font-bold text-[#7a5811] bg-[#f6ecd2] px-3 py-1.5 rounded-lg inline-block">
+                {activeJq.rakaatSummary}
+              </p>
+              <ul className="list-disc pl-5 space-y-1 text-xs sm:text-sm text-[#17231e] pt-1">
+                {activeJq.howTo.map((h, i) => (
+                  <li key={i}>{h}</li>
+                ))}
+              </ul>
             </div>
           </section>
 

@@ -372,11 +372,16 @@ export default function SholatPage() {
         <div className="space-y-1">
           <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
             <Bell className="w-4 h-4 text-[#0b4f3a]" />
-            Pengaturan Pengingat Sholat
+            Pengaturan Pengingat Sholat &amp; Dzikir
           </h2>
           <p className="text-xs text-[#52635c]">
-            Aktifkan notifikasi &amp; nada pengingat agar tidak terlewat
-            berangkat ke masjid.
+            Aktifkan notifikasi adzan, lalu lanjutkan{" "}
+            <Link
+              href="/ibadah?tab=tasbih"
+              className="font-bold text-[#0b4f3a] underline"
+            >
+              Dzikir Pagi, Petang &amp; Setelah Sholat + Pengingat →
+            </Link>
           </p>
         </div>
 

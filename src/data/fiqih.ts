@@ -313,3 +313,94 @@ export const SUNNAH_FASTING_ARAFAT = {
   dateDifference:
     "Catatan Perbedaan Tanggal Saudi vs Indonesia: Terkadang penetapan 9 Dzulhijjah di Arab Saudi lebih cepat 1 hari dibanding di Indonesia. Jamaah yang berada di Arab Saudi mengikuti ketetapan hari Wukuf Arab Saudi; sementara keluarga di Indonesia mengikuti ketetapan 9 Dzulhijjah di wilayah Indonesia (sesuai keputusan pemerintah/ulama setempat).",
 };
+
+export interface IhramProductCheck {
+  id: string;
+  item: string;
+  status: "boleh" | "hati-hati" | "dilarang";
+  verdict: string;
+  detail: string;
+}
+
+export const IHRAM_PRODUCT_SAFETY: IhramProductCheck[] = [
+  {
+    id: "ip-sabun-nonparfum",
+    item: "Sabun / Sampo Khusus Ihram (Non-Parfum / Fragrance-Free)",
+    status: "boleh",
+    verdict: "BOLEH",
+    detail:
+      "Sabun, sampo, atau handwash tanpa kandungan wewangian (unscented) aman dipakai mandi selama Ihram. Hindari menggosok rambut terlalu keras agar tidak rontok.",
+  },
+  {
+    id: "ip-sabun-wangi",
+    item: "Sabun Mandi / Sampo Berparfum Wangi",
+    status: "dilarang",
+    verdict: "DILARANG",
+    detail:
+      "Memakai sabun, sampo, atau losion yang sengaja diberi wewangian/parfum saat sudah berniat Ihram termasuk larangan wewangian.",
+  },
+  {
+    id: "ip-lipbalm",
+    item: "Lip Balm / Petroleum Jelly (Vaseline) Tanpa Parfum",
+    status: "boleh",
+    verdict: "BOLEH",
+    detail:
+      "Sangat dianjurkan untuk mencegah bibir & tumit pecah-pecah di udara kering Saudi. Pastikan pilih yang murni (Original / Unscented, bukan rasa buah beraroma wangi).",
+  },
+  {
+    id: "ip-sunscreen",
+    item: "Sunscreen / Tabir Surya Tanpa Pewangi",
+    status: "boleh",
+    verdict: "BOLEH",
+    detail:
+      "Boleh dipakai untuk melindungi kulit dari panas terik asalkan bertuliskan 'Fragrance-Free' dan tidak mengandung parfum.",
+  },
+  {
+    id: "ip-tisubasah",
+    item: "Tisu Basah Berparfum (Wangi)",
+    status: "dilarang",
+    verdict: "DILARANG",
+    detail:
+      "Banyak jamaah tidak sadar tisu basah biasa mengandung parfum! Gunakan HANYA tisu basah bayi 'Non-Perfume / Pure Water 99%'.",
+  },
+  {
+    id: "ip-deodoran",
+    item: "Deodoran / Parfum Semprot / Roll-on Wangi",
+    status: "dilarang",
+    verdict: "DILARANG",
+    detail:
+      "Dilarang memakai deodoran wangi maupun parfum ke badan atau kain ihram setelah niat Ihram. Boleh dipakai SEBELUM niat Ihram (pada badan, bukan pada kain ihram).",
+  },
+  {
+    id: "ip-minyak-angin",
+    item: "Minyak Angin / Balsem / Koyo (Untuk Obat)",
+    status: "hati-hati",
+    verdict: "BOLEH UNTUK PENGOBATAN",
+    detail:
+      "Aroma obat (menthol/kayu putih/balsem/koyo) bukan termasuk parfum hiasan, sehingga diperbolehkan saat benar-benar butuh untuk meredakan pusing/pegal. Namun pilih yang tidak mengandung parfum tambahan.",
+  },
+  {
+    id: "ip-odol",
+    item: "Pasta Gigi (Odol) & Siwak",
+    status: "hati-hati",
+    verdict: "BOLEH (RASA MINT BUKAN PARFUM)",
+    detail:
+      "Siwak sangat disunnahkan. Pasta gigi biasa berasa mint boleh dipakai secukupnya untuk kebersihan mulut (bukan wewangian tubuh), namun memakai siwak atau sikat tanpa odol lebih menenangkan.",
+  },
+  {
+    id: "ip-kacamata",
+    item: "Kacamata Hitam, Jam Tangan, Sabuk Ihram & Tas Pinggang",
+    status: "boleh",
+    verdict: "BOLEH",
+    detail:
+      "Sepenuhnya diperbolehkan bagi pria maupun wanita saat Ihram untuk melindungi mata dari silau matahari serta menyimpan HP/uang dengan aman.",
+  },
+  {
+    id: "ip-masker",
+    item: "Masker Medis (Pria vs Wanita)",
+    status: "hati-hati",
+    verdict: "PRIA BOLEH • WANITA HINDARI",
+    detail:
+      "Bagi pria diperbolehkan memakai masker medis untuk kesehatan. Bagi wanita yang sedang Ihram, masker yang menempel menutup wajah menyerupai cadar sehingga sebaiknya dihindari kecuali ada darurat medis/debu ekstrem.",
+  },
+];

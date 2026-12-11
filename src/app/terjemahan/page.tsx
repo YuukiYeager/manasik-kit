@@ -13,6 +13,7 @@ import {
   Pin,
   Search,
   Signpost,
+  UtensilsCrossed,
   Volume2,
   X,
 } from "lucide-react";
@@ -117,6 +118,29 @@ const HARAMAIN_SIGNS = [
   { ar: "السطح", latin: "As-Sathh", id: "Atap / Roof Masjid" },
 ];
 
+const SAUDI_FOOD_MENU = [
+  { emoji: "🍗", name: "Al-Baik / Broast Chicken", ar: "دجاج بروست (عادي / حراق)", latin: "Dajaaj Broast ('Aadi = Original / Harraaq = Pedas)", desc: "Ayam goreng krispi favorit jamaah Indonesia; tersedia versi biasa & pedas + saus bawang putih (Toum)." },
+  { emoji: "🍛", name: "Nasi Mandi (Ayam/Kambing)", ar: "مندي دجاج / مندي لحم", latin: "Mandi Dajaaj / Mandi Lahm", desc: "Nasi basmati asap khas Yaman yang gurih lembut dengan daging panggang dalam tungku tanah (tidak pedas)." },
+  { emoji: "🍚", name: "Nasi Bukhari", ar: "رز بخاري", latin: "Ruz Bukhaari", desc: "Nasi rempah oranye dengan wortel & kismis, biasanya disajikan bersama ayam panggang (Syawayah)." },
+  { emoji: "🍲", name: "Nasi Kabsah", ar: "كبسة دجاج / لحم", latin: "Kabsah Dajaaj / Lahm", desc: "Hidangan nasional Arab Saudi dengan rempah kapulaga, cengkeh, dan kayu manis yang harum." },
+  { emoji: "🌯", name: "Shawarma (Kebab Arab)", ar: "شاورما دجاج / لحم", latin: "Syaawarma Dajaaj / Lahm", desc: "Roti pita gulung isi daging ayam/sapi panggang iris, kentang, dan saus bawang putih — praktis & murah (5–10 SAR)." },
+  { emoji: "🧆", name: "Falafel / Ta'miyah", ar: "فلافل", latin: "Falaafil", desc: "Gorengan kacang arab & rempah yang renyah (cocok untuk vegetarian / sarapan cepat)." },
+  { emoji: "🫓", name: "Mutabbaq (Martabak Arab)", ar: "مطبق مالح / حلو", latin: "Muthabbaq Maalih (Asin) / Hulw (Manis)", desc: "Mirip martabak telur atau martabak pisang/keju — sangat cocok dengan lidah Indonesia." },
+  { emoji: "🥣", name: "Ful & Roti Tamis", ar: "فول وتميس", latin: "Fuul wa Tamiis", desc: "Menu sarapan khas Saudi: bubur kacang fava berbumbu hangat dicocol roti panggang lebar (Tamis)." },
+  { emoji: "☕", name: "Teh Susu Karak (Karak Chai)", ar: "شاي كرك", latin: "Syaai Karak", desc: "Teh susu hangat beraroma kapulaga & kayu manis; sangat nikmat diminum malam hari di Madinah." },
+  { emoji: "🫖", name: "Kopi Arab (Qahwah Arabiyah)", ar: "قهوة عربية", latin: "Qahwah 'Arabiyyah", desc: "Kopi ringan berwarna keemasan beraroma kapulaga, biasa disajikan tanpa gula bersama kurma." },
+  { emoji: "🥭", name: "Jus Segar (Mangga / Alpukat)", ar: "عصير مانجو / أفوكادو", latin: "'Ashiir Maanjuu / Afuukaaduu", desc: "Jus buah murni kental tanpa air berlebih; cocok mengembalikan energi setelah Tawaf & Sa'i." },
+];
+
+const FOOD_ORDER_SHORTCUTS = [
+  { label: "Tidak pedas", ar: "بدون شطة من فضلك", latin: "Biduuni syaththah min fadhlik" },
+  { label: "Tanpa es", ar: "بدون ثلج من فضلك", latin: "Biduuni tsalj min fadhlik" },
+  { label: "Bungkus (Take Away)", ar: "سفري من فضلك", latin: "Safari min fadhlik" },
+  { label: "Makan di sini", ar: "محلي من فضلك", latin: "Mahalli min fadhlik" },
+  { label: "Minta air hangat", ar: "أريد ماءً دافئاً", latin: "Uriidu maa-an daafi-an" },
+  { label: "Berapa totalnya?", ar: "كم الحساب؟", latin: "Kam al-hisaab?" },
+];
+
 const EASTERN_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
 
 function toEasternArabicDigits(input: string): string {
@@ -145,7 +169,7 @@ interface SpeechRecognitionInstance {
 }
 
 export default function TerjemahanPage() {
-  const [subTab, setSubTab] = useState<"translate" | "ikon" | "angka">(
+  const [subTab, setSubTab] = useState<"translate" | "ikon" | "menu" | "angka">(
     "translate"
   );
   const [direction, setDirection] = useState<"id-ar" | "ar-id">("id-ar");
@@ -337,6 +361,7 @@ export default function TerjemahanPage() {
         {[
           { id: "translate", label: "Terjemahan & Frasa", icon: Languages },
           { id: "ikon", label: "Kamus Ikon Lansia", icon: Volume2 },
+          { id: "menu", label: "Menu Makan Arab", icon: UtensilsCrossed },
           { id: "angka", label: "Angka Arab & Rambu", icon: Signpost },
         ].map((t) => {
           const Icon = t.icon;
@@ -345,7 +370,7 @@ export default function TerjemahanPage() {
               key={t.id}
               type="button"
               onClick={() =>
-                setSubTab(t.id as "translate" | "ikon" | "angka")
+                setSubTab(t.id as "translate" | "ikon" | "menu" | "angka")
               }
               className={`px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
                 subTab === t.id
@@ -876,6 +901,90 @@ export default function TerjemahanPage() {
               ))}
             </div>
           </section>
+        </div>
+      ) : null}
+
+      {/* SUBTAB: KAMUS MENU MAKANAN & MINUMAN ARAB */}
+      {subTab === "menu" ? (
+        <div className="space-y-5">
+          <div className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-3">
+            <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+              <UtensilsCrossed className="w-5 h-5 text-[#c89b3c]" />
+              Kalimat Cepat Saat Memesan Makanan (1 Ketuk Suara)
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {FOOD_ORDER_SHORTCUTS.map((sh) => (
+                <button
+                  key={sh.label}
+                  type="button"
+                  onClick={() => speakText(sh.ar, "ar-SA")}
+                  className="text-left p-3 rounded-xl bg-[#faf8f3] border border-[#e5e0d5] hover:border-[#0b4f3a] space-y-1 cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-bold text-xs text-[#17231e]">
+                      {sh.label}
+                    </span>
+                    <Volume2 className="w-3.5 h-3.5 text-[#0b4f3a] shrink-0" />
+                  </div>
+                  <p className="font-arabic text-lg text-right text-[#0b4f3a]">
+                    {sh.ar}
+                  </p>
+                  <p className="text-[11px] italic text-[#52635c]">{sh.latin}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {SAUDI_FOOD_MENU.map((item) => (
+              <div
+                key={item.name}
+                className="bg-white rounded-2xl border border-[#e5e0d5] p-4 space-y-2.5 flex flex-col justify-between"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                      <span className="text-2xl">{item.emoji}</span>
+                      <span>{item.name}</span>
+                    </h3>
+                  </div>
+                  <p className="font-arabic text-2xl text-right text-[#0b4f3a] bg-[#faf8f3] px-3 py-2 rounded-xl">
+                    {item.ar}
+                  </p>
+                  <p className="text-xs italic text-[#8a6518] font-medium">
+                    {item.latin}
+                  </p>
+                  <p className="text-xs text-[#52635c] leading-relaxed">
+                    {item.desc}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => speakText(`أريد ${item.ar} من فضلك`, "ar-SA")}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#0b4f3a] text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    Suara Pesan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFullscreenCard({
+                        arabic: `أريد ${item.ar} من فضلك`,
+                        indonesian: `Saya mau pesan ${item.name}`,
+                        transliteration: item.latin,
+                      })
+                    }
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#f6ecd2] text-[#7a5811] text-xs font-bold cursor-pointer"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5" />
+                    Tunjukkan
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       ) : null}
 

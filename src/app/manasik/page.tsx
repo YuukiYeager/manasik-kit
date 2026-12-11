@@ -218,6 +218,27 @@ function ManasikContent() {
       {/* TAB 1: PANDUAN MANASIK */}
       {tab === "panduan" ? (
         <div className="space-y-5">
+          {/* PERINGATAN DITARUH DI AWAL AGAR DIBACA SEBELUM MULAI */}
+          <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-base text-amber-950 flex items-center gap-2">
+                <AlertCircle className="w-5 h-5 text-amber-700 shrink-0" />
+                ⚠️ BACA DULU: Larangan Selama Dalam Keadaan Ihram
+              </h3>
+              <a
+                href="/panduan?tab=aturan"
+                className="text-xs font-bold px-3 py-1 rounded-full bg-white border border-amber-300 text-amber-900 hover:bg-amber-100"
+              >
+                Cek Sabun/Parfum Aman →
+              </a>
+            </div>
+            <ul className="list-disc pl-5 space-y-1.5 text-sm text-amber-950">
+              {IHRAM_PROHIBITIONS.map((item, idx) => (
+                <li key={idx}>{item}</li>
+              ))}
+            </ul>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex rounded-xl bg-white border border-[#e5e0d5] p-1">
               <button
@@ -331,19 +352,6 @@ function ManasikContent() {
                 </div>
               );
             })}
-          </div>
-
-          {/* Larangan Ihram */}
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 space-y-2.5">
-            <h3 className="font-bold text-base text-amber-950 flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-amber-700" />
-              Larangan Selama Dalam Keadaan Ihram
-            </h3>
-            <ul className="list-disc pl-5 space-y-1.5 text-sm text-amber-950">
-              {IHRAM_PROHIBITIONS.map((item, idx) => (
-                <li key={idx}>{item}</li>
-              ))}
-            </ul>
           </div>
         </div>
       ) : null}
@@ -649,6 +657,18 @@ function ManasikContent() {
       {/* TAB 4: MIQAT & DAM / FIDYAH */}
       {tab === "miqat" ? (
         <div className="space-y-6">
+          <div className="bg-red-50 border-2 border-red-200 rounded-2xl p-4 text-xs sm:text-sm text-red-950 flex items-start gap-2.5">
+            <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <div>
+              <strong>⚠️ PERINGATAN PENTING SEBELUM TERBANG / NAIK BUS:</strong>{" "}
+              Jangan melewati garis batas <strong>Miqat</strong> tanpa berniat
+              Ihram jika memang berniat Umroh/Haji — melewati Miqat tanpa niat
+              mewajibkan <strong>Dam (1 ekor kambing)</strong>. Dengarkan
+              pengumuman pilot (±30 menit sebelum Yalamlam/Qarnul Manazil) atau
+              siapkan kain ihram sebelum ke Bir Ali.
+            </div>
+          </div>
+
           <section className="space-y-3">
             <div>
               <h2 className="text-lg font-bold text-[#17231e] flex items-center gap-2">

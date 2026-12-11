@@ -8,8 +8,10 @@ import {
   Battery,
   Building2,
   Bus,
+  CalendarClock,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   Download,
   ExternalLink,
@@ -20,11 +22,13 @@ import {
   Megaphone,
   MessageCircle,
   Navigation,
+  Plus,
   QrCode,
   Radar,
   RefreshCw,
   Search,
   ShieldAlert,
+  Timer,
   Trash2,
   Users,
   Volume2,
@@ -150,9 +154,37 @@ export default function AdminPage() {
 
   // Admin panels
   const [activePanel, setActivePanel] = useState<
-    "none" | "meeting" | "qr" | "announcements" | "bus"
+    "none" | "meeting" | "qr" | "announcements" | "bus" | "rundown"
   >("none");
   const [meetingMsg, setMeetingMsg] = useState<string>("");
+
+  // Rundown Harian Rombongan & Timer Batas Waktu Kumpul Bus
+  const [rundownItems, setRundownItems] = useState<
+    { id: string; time: string; activity: string; dresscode: string }[]
+  >([
+    {
+      id: "rd-1",
+      time: "07:00 WAS",
+      activity: "Kumpul di Lobi Hotel — Ziarah Kota (Masjid Quba & Uhud)",
+      dresscode: "Seragam Batik Rombongan & ID Card",
+    },
+    {
+      id: "rd-2",
+      time: "13:30 WAS",
+      activity: "Kumpul Pintu 25 — Persiapan Masuk Raudhah (Siapkan Nusuk)",
+      dresscode: "Pakaian Sholat Rapi & Tas Kecil",
+    },
+  ]);
+  const [rdTime, setRdTime] = useState("08:00 WAS");
+  const [rdActivity, setRdActivity] = useState("");
+  const [rdDress, setRdDress] = useState("");
+  const [rdCopied, setRdCopied] = useState(false);
+
+  const [gatherLabel, setGatherLabel] = useState(
+    "Batas Kumpul Bus di Jabal Rahmah"
+  );
+  const [gatherSecondsLeft, setGatherSecondsLeft] = useState<number>(0);
+  const [gatherRunning, setGatherRunning] = useState<boolean>(false);
 
   // Geofence radius in meters (0 = off) & Bus roll-call checked IDs
   const [geofenceMeters, setGeofenceMeters] = useState<number>(600);
@@ -175,6 +207,74 @@ export default function AdminPage() {
   const [annPriority, setAnnPriority] = useState<"normal" | "penting">("penting");
   const [annStatus, setAnnStatus] = useState("");
   const [waTplCopied, setWaTplCopied] = useState<string | null>(null);
+
+  // Load persisted rundown & tick gathering countdown timer
+  useEffect(() => {
+    try {
+      const savedRd = localStorage.getItem("manasik_admin_rundown_v1");
+      if (savedRd) setRundownItems(JSON.parse(savedRd));
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (!gatherRunning) return;
+    const id = setInterval(() => {
+      setGatherSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setGatherRunning(false);
+          playSosAlarm();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [gatherRunning]);
+
+  const startGatherTimer = (mins: number) => {
+    setGatherSecondsLeft(mins * 60);
+    setGatherRunning(true);
+  };
+
+  const addRundownItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rdActivity.trim()) return;
+    const next = [
+      ...rundownItems,
+      {
+        id: `rd-${Date.now()}`,
+        time: rdTime.trim() || "07:00 WAS",
+        activity: rdActivity.trim(),
+        dresscode: rdDress.trim() || "-",
+      },
+    ];
+    setRundownItems(next);
+    setRdActivity("");
+    setRdDress("");
+    try {
+      localStorage.setItem("manasik_admin_rundown_v1", JSON.stringify(next));
+    } catch {}
+  };
+
+  const deleteRundownItem = (id: string) => {
+    const next = rundownItems.filter((x) => x.id !== id);
+    setRundownItems(next);
+    try {
+      localStorage.setItem("manasik_admin_rundown_v1", JSON.stringify(next));
+    } catch {}
+  };
+
+  const copyRundownForWa = () => {
+    const txt = `📋 *JADWAL HARIAN ROMBONGAN (${qrGroup})*\n\n${rundownItems
+      .map(
+        (r, i) =>
+          `${i + 1}. *${r.time}* — ${r.activity}\n   👕 Dresscode/Catatan: ${r.dresscode}`
+      )
+      .join("\n\n")}\n\nMohon hadir 10 menit sebelum jadwal. Jazakumullahu khairan 🤲`;
+    navigator.clipboard?.writeText(txt).catch(() => {});
+    setRdCopied(true);
+    setTimeout(() => setRdCopied(false), 1800);
+  };
 
   const WA_TEMPLATES = [
     {
@@ -586,6 +686,7 @@ export default function AdminPage() {
           { id: "qr", label: "QR Gabung Rombongan", icon: QrCode },
           { id: "announcements", label: "Pengumuman & Jadwal", icon: Megaphone },
           { id: "bus", label: "Absensi Bus & Kamar", icon: Bus },
+          { id: "rundown", label: "Rundown & Timer Bus", icon: Timer },
         ].map((btn) => {
           const Icon = btn.icon;
           const active = activePanel === btn.id;
@@ -597,7 +698,12 @@ export default function AdminPage() {
                 setActivePanel(
                   active
                     ? "none"
-                    : (btn.id as "meeting" | "qr" | "announcements" | "bus")
+                    : (btn.id as
+                        | "meeting"
+                        | "qr"
+                        | "announcements"
+                        | "bus"
+                        | "rundown")
                 )
               }
               className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-colors cursor-pointer ${
@@ -630,6 +736,144 @@ export default function AdminPage() {
           </select>
         </div>
       </div>
+
+      {/* PANEL: RUNDOWN HARIAN ROMBONGAN & TIMER BATAS WAKTU KUMPUL */}
+      {activePanel === "rundown" ? (
+        <div className="bg-white border border-[#e5e0d5] rounded-2xl p-5 space-y-5">
+          {/* Timer Batas Waktu Kumpul */}
+          <div className="rounded-2xl bg-[#faf8f3] border border-[#e5e0d5] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                <Timer className="w-5 h-5 text-[#c89b3c]" />
+                Timer Hitung Mundur Batas Waktu Kumpul Bus / Ziarah
+              </h3>
+              <span className="font-mono text-2xl font-extrabold text-[#0b4f3a]">
+                {String(Math.floor(gatherSecondsLeft / 60)).padStart(2, "0")}:
+                {String(gatherSecondsLeft % 60).padStart(2, "0")}
+              </span>
+            </div>
+            <input
+              type="text"
+              value={gatherLabel}
+              onChange={(e) => setGatherLabel(e.target.value)}
+              placeholder="Kegiatan (mis. Batas kumpul di Jabal Rahmah)"
+              className="w-full px-3 py-2 rounded-xl border border-[#e5e0d5] bg-white text-xs font-semibold"
+            />
+            <div className="flex flex-wrap gap-2">
+              {[10, 15, 20, 30, 45].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => startGatherTimer(m)}
+                  className="px-3 py-1.5 rounded-xl bg-[#0b4f3a] text-white text-xs font-bold cursor-pointer"
+                >
+                  Mulai {m} Menit
+                </button>
+              ))}
+              {gatherRunning ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGatherRunning(false);
+                    setGatherSecondsLeft(0);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-bold cursor-pointer"
+                >
+                  Hentikan
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Jadwal Harian / Rundown Kloter */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                <CalendarClock className="w-5 h-5 text-[#0b4f3a]" />
+                Rundown / Jadwal Harian Rombongan ({rundownItems.length})
+              </h3>
+              <button
+                type="button"
+                onClick={copyRundownForWa}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#f6ecd2] text-[#7a5811] text-xs font-bold cursor-pointer"
+              >
+                {rdCopied ? (
+                  <Check className="w-3.5 h-3.5" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+                {rdCopied ? "Disalin ke WA!" : "Salin Rundown untuk Grup WA"}
+              </button>
+            </div>
+
+            <form
+              onSubmit={addRundownItem}
+              className="grid grid-cols-1 sm:grid-cols-4 gap-2"
+            >
+              <input
+                type="text"
+                value={rdTime}
+                onChange={(e) => setRdTime(e.target.value)}
+                placeholder="Jam (07:30 WAS)"
+                className="px-3 py-2 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs font-mono font-bold"
+              />
+              <input
+                type="text"
+                required
+                value={rdActivity}
+                onChange={(e) => setRdActivity(e.target.value)}
+                placeholder="Agenda kegiatan & lokasi kumpul"
+                className="sm:col-span-2 px-3 py-2 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs"
+              />
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={rdDress}
+                  onChange={(e) => setRdDress(e.target.value)}
+                  placeholder="Dresscode"
+                  className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-2 rounded-xl bg-[#0b4f3a] text-white text-xs font-bold cursor-pointer shrink-0"
+                  aria-label="Tambah agenda"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </form>
+
+            <div className="space-y-2">
+              {rundownItems.map((r) => (
+                <div
+                  key={r.id}
+                  className="rounded-xl border border-[#e5e0d5] bg-[#faf8f3] p-3 flex items-start justify-between gap-2"
+                >
+                  <div>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-[#0b4f3a]">
+                      <Clock className="w-3 h-3" /> {r.time}
+                    </span>
+                    <p className="font-bold text-xs sm:text-sm text-[#17231e]">
+                      {r.activity}
+                    </p>
+                    <p className="text-[11px] text-[#8a6518]">
+                      Dresscode/Catatan: {r.dresscode}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => deleteRundownItem(r.id)}
+                    className="p-1 text-[#52635c] hover:text-red-600 cursor-pointer"
+                    aria-label="Hapus agenda"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* PANEL: ABSENSI BUS DIGITAL & DIREKTORI KAMAR */}
       {activePanel === "bus" ? (

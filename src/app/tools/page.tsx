@@ -2,8 +2,12 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import {
+  AlertTriangle,
+  BatteryCharging,
   Bell,
+  Building2,
   Camera,
   CheckSquare,
   CreditCard,
@@ -16,6 +20,7 @@ import {
   MessageCircle,
   PhoneCall,
   Plus,
+  Printer,
   RotateCcw,
   ThermometerSun,
   Trash2,
@@ -81,6 +86,34 @@ interface WeatherData {
   advisory: { level: "safe" | "caution" | "extreme"; label: string; tip: string };
 }
 
+interface HotelRoomGuide {
+  hotelName: string;
+  tower: string;
+  lobbyFloor: string;
+  elevatorBank: string;
+  roomNumber: string;
+  wifiPassword: string;
+  mealTimes: string;
+}
+
+const DEFAULT_HOTEL_ROOM: HotelRoomGuide = {
+  hotelName: "",
+  tower: "",
+  lobbyFloor: "Lantai P / M / G",
+  elevatorBank: "",
+  roomNumber: "",
+  wifiPassword: "",
+  mealTimes: "Pagi 06:30 • Siang 12:30 • Malam 19:30",
+};
+
+const CURRENCY_PRESETS = [
+  { code: "SAR", label: "Riyal Saudi (SAR / ر.س)", defaultRate: 4300, presets: [5, 10, 20, 50, 100, 200, 500] },
+  { code: "TRY", label: "Lira Turki (TRY / ₺)", defaultRate: 480, presets: [50, 100, 250, 500, 1000, 2000] },
+  { code: "EGP", label: "Pound Mesir (EGP / ج.م)", defaultRate: 330, presets: [50, 100, 250, 500, 1000, 2000] },
+  { code: "AED", label: "Dirham Dubai (AED / د.إ)", defaultRate: 4400, presets: [10, 20, 50, 100, 200, 500] },
+  { code: "JOD", label: "Dinar Yordania (JOD / د.أ)", defaultRate: 22800, presets: [1, 5, 10, 20, 50, 100] },
+] as const;
+
 const DEFAULT_ID_CARD: IdCardData = {
   fullName: "",
   kloter: "KLOTER-12",
@@ -139,16 +172,20 @@ function ToolsContent() {
       : "idcard"
   );
 
-  // Lightstick / Suar Layar HP state & Mosque 3-Second Entry Checklist
+  // Lightstick / Suar Layar HP, Ultra Battery Saver & Mosque 3-Second Entry Checklist
   const [beaconText, setBeaconText] = useState("KLOTER-12 • SAYA DI SINI");
   const [beaconColor, setBeaconColor] = useState<
     "emerald" | "amber" | "red" | "white"
   >("emerald");
   const [beaconBlink, setBeaconBlink] = useState<boolean>(true);
   const [beaconActive, setBeaconActive] = useState<boolean>(false);
+  const [batterySaverActive, setBatterySaverActive] = useState<boolean>(
+    searchParams.get("battery") === "1"
+  );
+  const [clockText, setClockText] = useState("--:--");
   const [mosqueChecks, setMosqueChecks] = useState<string[]>([]);
 
-  // Ingat Pintu / Bus state
+  // Ingat Pintu / Bus / Koper & Rute Kamar Hotel state
   const [spots, setSpots] = useState<SavedSpot[]>([]);
   const [spotKind, setSpotKind] = useState<SavedSpot["kind"]>("Pintu Masjid");
   const [spotLabel, setSpotLabel] = useState("");
@@ -159,6 +196,8 @@ function ToolsContent() {
     lng: number;
   } | null>(null);
   const [spotMsg, setSpotMsg] = useState("");
+  const [hotelRoom, setHotelRoom] =
+    useState<HotelRoomGuide>(DEFAULT_HOTEL_ROOM);
 
   // Weather & Hydration state
   const { location: autoLoc } = useAutoLocation();
@@ -180,7 +219,10 @@ function ToolsContent() {
   const [contactPhone, setContactPhone] = useState("");
   const [contactNote, setContactNote] = useState("");
 
-  // Currency converter state
+  // Multi-Currency converter state (SAR + Umroh Plus: TRY, EGP, AED, JOD)
+  const [currencyCode, setCurrencyCode] = useState<
+    "SAR" | "TRY" | "EGP" | "AED" | "JOD"
+  >("SAR");
   const [rate, setRate] = useState<number>(4300);
   const [sarAmount, setSarAmount] = useState<string>("50");
   const [idrAmount, setIdrAmount] = useState<string>("215000");
@@ -205,6 +247,9 @@ function ToolsContent() {
       if (savedCustom) setCustomItems(JSON.parse(savedCustom));
       const savedSpots = localStorage.getItem("manasik_saved_spots_v1");
       if (savedSpots) setSpots(JSON.parse(savedSpots));
+      const savedHotelRoom = localStorage.getItem("manasik_hotel_room_v1");
+      if (savedHotelRoom)
+        setHotelRoom({ ...DEFAULT_HOTEL_ROOM, ...JSON.parse(savedHotelRoom) });
       const savedContacts = localStorage.getItem("manasik_group_contacts_v1");
       if (savedContacts) setGroupContacts(JSON.parse(savedContacts));
       const savedWater = localStorage.getItem("manasik_water_today");
@@ -224,6 +269,87 @@ function ToolsContent() {
       // ignore
     }
   }, []);
+
+  // Clock tick for Ultra Battery Saver view
+  useEffect(() => {
+    const updateClock = () => {
+      setClockText(
+        new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      );
+    };
+    updateClock();
+    const id = setInterval(updateClock, 15000);
+    return () => clearInterval(id);
+  }, []);
+
+  const updateHotelRoom = <K extends keyof HotelRoomGuide>(
+    key: K,
+    val: HotelRoomGuide[K]
+  ) => {
+    setHotelRoom((prev) => {
+      const next = { ...prev, [key]: val };
+      try {
+        localStorage.setItem("manasik_hotel_room_v1", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const selectCurrency = (code: "SAR" | "TRY" | "EGP" | "AED" | "JOD") => {
+    setCurrencyCode(code);
+    const found =
+      CURRENCY_PRESETS.find((c) => c.code === code) ?? CURRENCY_PRESETS[0];
+    setRate(found.defaultRate);
+    const num = parseFloat(sarAmount) || 50;
+    setIdrAmount(String(Math.round(num * found.defaultRate)));
+  };
+
+  const printLanyardIdCard = () => {
+    const win = window.open("", "_blank", "width=640,height=840");
+    if (!win) {
+      window.print();
+      return;
+    }
+    const qrSvg = document.querySelector("#idcard-qr-source svg")?.outerHTML || "";
+    win.document.write(`<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8" /><title>Kartu ID Kalung Jamaah — ${idCard.fullName || "Jamaah"}</title>
+<style>
+  body { font-family: system-ui, sans-serif; padding: 24px; background: #fff; color: #111; }
+  .card { width: 340px; border: 3px solid #0b4f3a; border-radius: 18px; overflow: hidden; margin: 0 auto; }
+  .hdr { background: #0b4f3a; color: #fff; padding: 14px 16px; text-align: center; }
+  .hdr small { color: #e5c774; font-weight: 700; letter-spacing: 0.08em; display: block; }
+  .hdr h1 { margin: 4px 0 0; font-size: 20px; }
+  .body { padding: 14px 16px; font-size: 13px; line-height: 1.45; }
+  .ar { direction: rtl; text-align: center; font-size: 16px; font-weight: 700; background: #f6ecd2; padding: 8px; border-radius: 10px; margin-bottom: 10px; color: #0b4f3a; }
+  .row { margin-bottom: 6px; }
+  .qr { text-align: center; margin-top: 10px; }
+  .qr svg { width: 120px; height: 120px; }
+  .cut { text-align: center; font-size: 11px; color: #666; margin-top: 14px; }
+  @media print { .noprint { display: none; } }
+</style></head><body>
+  <div class="card">
+    <div class="hdr">
+      <small>KARTU DARURAT JAMAAH INDONESIA</small>
+      <h1>${idCard.fullName || "Nama Jamaah"}</h1>
+      <div>${idCard.kloter || "-"} ${idCard.passportNo ? "• Paspor: " + idCard.passportNo : ""}</div>
+    </div>
+    <div class="body">
+      <div class="ar">أَنَا حَاجّ / مُعْتَمِر مِنْ إِنْدُونِيسْيَا. يُرْجَى مُسَاعَدَتِي لِلِاتِّصَالِ بِمُطَوِّفِي</div>
+      <div class="row"><strong>Hotel Makkah (فندق مكة):</strong> ${idCard.hotelMakkah || "-"}</div>
+      <div class="row"><strong>Hotel Madinah (فندق المدينة):</strong> ${idCard.hotelMadinah || "-"}</div>
+      <div class="row"><strong>Muthawwif (المطوّف):</strong> ${idCard.guideName || "-"} (${idCard.guidePhone || "-"})</div>
+      <div class="row"><strong>Catatan Medis:</strong> ${idCard.medicalNote || "-"}</div>
+      <div class="qr">${qrSvg}<div style="font-size:10px;color:#555;margin-top:4px;">Scan QR untuk hubungi Muthawwif via WhatsApp</div></div>
+    </div>
+  </div>
+  <div class="cut">Gunting mengikuti garis batas &amp; laminating untuk kalung jamaah lansia</div>
+  <div class="noprint" style="text-align:center;margin-top:16px;"><button onclick="window.print()" style="padding:10px 20px;background:#0b4f3a;color:#fff;border:none;border-radius:10px;font-weight:bold;cursor:pointer;">Cetak / Simpan PDF</button></div>
+</body></html>`);
+    win.document.close();
+  };
 
   // Load weather for chosen target
   const activeWeatherCoords =
@@ -478,11 +604,11 @@ function ToolsContent() {
       {/* 6 Scrollable Responsive Tool Tabs */}
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar bg-white p-1.5 rounded-2xl border border-[#e5e0d5]">
         {[
-          { id: "pintu", label: "Pintu / Koper", icon: DoorOpen },
-          { id: "suar", label: "Suar Malam & Masjid", icon: Flashlight },
+          { id: "pintu", label: "Pintu, Koper & Kamar", icon: DoorOpen },
+          { id: "suar", label: "Suar & Hemat Baterai", icon: Flashlight },
           { id: "cuaca", label: "Cuaca & Minum", icon: ThermometerSun },
-          { id: "idcard", label: "ID, QR & Kontak", icon: CreditCard },
-          { id: "kurs", label: "Kurs Riyal", icon: Wallet },
+          { id: "idcard", label: "ID, Cetak & Kontak", icon: CreditCard },
+          { id: "kurs", label: "Kurs Multi-Negara", icon: Wallet },
           { id: "checklist", label: "Checklist", icon: CheckSquare },
         ].map((item) => {
           const Icon = item.icon;
@@ -514,8 +640,77 @@ function ToolsContent() {
         })}
       </div>
 
-      {/* TAB 1: INGAT PINTU, RAK SANDAL & PARKIR BUS */}
+      {/* TAB 1: INGAT PINTU, RAK SANDAL, KOPER & RUTE KAMAR HOTEL */}
       {tab === "pintu" ? (
+        <div className="space-y-5">
+          {/* PERINGATAN DITARUH DI AWAL */}
+          <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 text-xs sm:text-sm text-amber-950 flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+            <span>
+              <strong>⚠️ Tips Anti Tersesat:</strong> Catat &amp; foto nomor
+              pintu masjid <strong>SEBELUM</strong> masuk ke dalam, dan catat
+              Tower/Lift kamar hotel segera setelah check-in agar tidak bingung
+              di hotel bertower besar (seperti Zamzam Tower).
+            </span>
+          </div>
+
+          {/* Kartu Rute ke Kamar Hotel Saya */}
+          <section className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                <Building2 className="w-5 h-5 text-[#c89b3c]" />
+                Kartu Rute ke Kamar Hotel Saya (Tower, Lift &amp; Wi-Fi)
+              </h2>
+              <span className="text-[11px] font-bold text-[#0b4f3a]">
+                Tersimpan Otomatis
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+              <input
+                type="text"
+                value={hotelRoom.hotelName}
+                onChange={(e) => updateHotelRoom("hotelName", e.target.value)}
+                placeholder="Nama Hotel (mis. Pullman Zamzam)"
+                className="px-3 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3]"
+              />
+              <input
+                type="text"
+                value={hotelRoom.tower}
+                onChange={(e) => updateHotelRoom("tower", e.target.value)}
+                placeholder="Tower / Gedung (mis. Tower B / Al-Safa)"
+                className="px-3 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3]"
+              />
+              <input
+                type="text"
+                value={hotelRoom.elevatorBank}
+                onChange={(e) => updateHotelRoom("elevatorBank", e.target.value)}
+                placeholder="Jalur Lift (mis. Lift P11 → Lantai 16-30)"
+                className="px-3 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3]"
+              />
+              <input
+                type="text"
+                value={hotelRoom.roomNumber}
+                onChange={(e) => updateHotelRoom("roomNumber", e.target.value)}
+                placeholder="Nomor Kamar & Lantai (mis. Lantai 18 • Kamar 1812)"
+                className="px-3 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] font-bold"
+              />
+              <input
+                type="text"
+                value={hotelRoom.wifiPassword}
+                onChange={(e) => updateHotelRoom("wifiPassword", e.target.value)}
+                placeholder="Wi-Fi Hotel / Password"
+                className="px-3 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3]"
+              />
+              <input
+                type="text"
+                value={hotelRoom.mealTimes}
+                onChange={(e) => updateHotelRoom("mealTimes", e.target.value)}
+                placeholder="Jam Makan Restoran Hotel"
+                className="px-3 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3]"
+              />
+            </div>
+          </section>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form
             onSubmit={saveSpot}
@@ -705,10 +900,34 @@ function ToolsContent() {
             )}
           </div>
         </div>
+        </div>
       ) : null}
 
-      {/* TAB: SUAR LAYAR HP (LIGHTSTICK MALAM) & CEKLIS MASUK MASJID */}
+      {/* TAB: SUAR LAYAR HP (LIGHTSTICK MALAM), HEMAT BATERAI AMOLED & CEKLIS MASUK MASJID */}
       {tab === "suar" ? (
+        <div className="space-y-5">
+          {/* Mode Hemat Baterai Darurat (AMOLED) */}
+          <div className="bg-[#08130f] text-white rounded-3xl border border-[#d4af57]/40 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="font-bold text-base text-[#e5c774] flex items-center gap-2">
+                <BatteryCharging className="w-5 h-5" />
+                Mode Hemat Baterai Darurat (Layar Hitam AMOLED)
+              </h2>
+              <p className="text-xs text-emerald-100/85">
+                Saat baterai HP tinggal &lt;15%, aktifkan tampilan hitam pekat
+                minimalis yang hanya memuat Jam, Tombol SOS, Info Hotel, dan
+                Pintu Tersimpan.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBatterySaverActive(true)}
+              className="shrink-0 px-5 py-3 rounded-2xl bg-[#e5c774] text-[#08130f] font-extrabold text-xs sm:text-sm cursor-pointer"
+            >
+              Aktifkan Mode Hemat Baterai
+            </button>
+          </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-6 bg-white rounded-3xl border border-[#e5e0d5] p-6 space-y-4">
             <div>
@@ -836,6 +1055,7 @@ function ToolsContent() {
               })}
             </div>
           </div>
+        </div>
         </div>
       ) : null}
 
@@ -1034,7 +1254,10 @@ function ToolsContent() {
                     {idCard.passportNo ? `• Paspor: ${idCard.passportNo}` : ""}
                   </p>
                 </div>
-                <div className="bg-white p-1.5 rounded-xl shrink-0">
+                <div
+                  id="idcard-qr-source"
+                  className="bg-white p-1.5 rounded-xl shrink-0"
+                >
                   <QrCodeBox value={idCardQrValue} size={78} />
                 </div>
               </div>
@@ -1087,14 +1310,24 @@ function ToolsContent() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowCardFullscreen(true)}
-                className="w-full py-2.5 rounded-xl bg-[#e5c774] text-[#17231e] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Maximize2 className="w-4 h-4" />
-                Tampilkan Layar Penuh + QR (Untuk Petugas/Askar)
-              </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCardFullscreen(true)}
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#e5c774] text-[#17231e] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Maximize2 className="w-4 h-4" />
+                  Layar Penuh + QR
+                </button>
+                <button
+                  type="button"
+                  onClick={printLanyardIdCard}
+                  className="w-full py-2.5 px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" />
+                  Cetak / PDF Kalung Lansia
+                </button>
+              </div>
             </div>
 
             <div className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-3">
@@ -1302,21 +1535,23 @@ function ToolsContent() {
         </div>
       ) : null}
 
-      {/* TAB 4: SAR <-> IDR CURRENCY CONVERTER */}
+      {/* TAB 4: MULTI-CURRENCY CONVERTER (SAR & UMROH PLUS) */}
       {tab === "kurs" ? (
         <div className="max-w-2xl bg-white rounded-3xl border border-[#e5e0d5] p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <h2 className="font-bold text-lg text-[#17231e]">
-                Konverter Riyal Saudi (SAR) ↔ Rupiah (IDR)
+                Konverter Mata Uang Saudi &amp; Umroh Plus ↔ Rupiah
               </h2>
               <p className="text-xs text-[#52635c]">
-                Memudahkan transaksi belanja kurma, taksi, dan makan di Makkah
-                &amp; Madinah.
+                Pilih Riyal Saudi (SAR) atau mata uang Umroh Plus (Turki, Mesir,
+                Dubai, Yordania).
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs">
-              <span className="font-semibold text-[#52635c]">1 SAR = Rp</span>
+              <span className="font-semibold text-[#52635c]">
+                1 {currencyCode} = Rp
+              </span>
               <input
                 type="number"
                 value={rate}
@@ -1326,10 +1561,28 @@ function ToolsContent() {
             </div>
           </div>
 
+          {/* Currency selector pills */}
+          <div className="flex flex-wrap gap-1.5">
+            {CURRENCY_PRESETS.map((c) => (
+              <button
+                key={c.code}
+                type="button"
+                onClick={() => selectCurrency(c.code)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                  currencyCode === c.code
+                    ? "bg-[#0b4f3a] text-white border-[#0b4f3a]"
+                    : "bg-[#faf8f3] text-[#17231e] border-[#e5e0d5]"
+                }`}
+              >
+                {c.code}
+              </button>
+            ))}
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-[#0b4f3a]">
-                Riyal Arab Saudi (SAR / ر.س)
+                {CURRENCY_PRESETS.find((c) => c.code === currencyCode)?.label}
               </label>
               <input
                 type="number"
@@ -1354,17 +1607,20 @@ function ToolsContent() {
 
           <div className="space-y-2">
             <p className="text-xs font-bold text-[#52635c]">
-              Nominal Cepat (Riyal):
+              Nominal Cepat ({currencyCode}):
             </p>
             <div className="flex flex-wrap gap-2">
-              {[5, 10, 20, 50, 100, 200, 500].map((preset) => (
+              {(
+                CURRENCY_PRESETS.find((c) => c.code === currencyCode)?.presets ??
+                [5, 10, 20, 50, 100]
+              ).map((preset) => (
                 <button
                   key={preset}
                   type="button"
                   onClick={() => handleSarChange(String(preset))}
                   className="px-3.5 py-2 rounded-xl bg-[#faf8f3] border border-[#e5e0d5] hover:border-[#0b4f3a] text-sm font-mono font-bold cursor-pointer"
                 >
-                  {preset} SAR
+                  {preset} {currencyCode}
                 </button>
               ))}
             </div>
@@ -1372,7 +1628,7 @@ function ToolsContent() {
 
           <div className="bg-emerald-50/70 rounded-2xl border border-emerald-200 p-4 text-sm text-emerald-950">
             <strong>
-              {Number(sarAmount || 0).toLocaleString("id-ID")} SAR
+              {Number(sarAmount || 0).toLocaleString("id-ID")} {currencyCode}
             </strong>{" "}
             ≈{" "}
             <strong className="text-lg text-[#0b4f3a]">
@@ -1385,6 +1641,17 @@ function ToolsContent() {
       {/* TAB 5: PACKING CHECKLIST */}
       {tab === "checklist" ? (
         <div className="space-y-4">
+          {/* PERINGATAN KABIN / BAGASI DITARUH DI PALING ATAS */}
+          <div className="bg-red-50 border-2 border-red-200 rounded-2xl p-4 text-xs sm:text-sm text-red-950 flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <div>
+              <strong>⚠️ BACA SEBELUM PACKING (ANTI DISITA BANDARA):</strong>{" "}
+              <strong>Gunting kecil tahallul &amp; cairan &gt;100 ml</strong>{" "}
+              WAJIB masuk koper bagasi tercatat (bukan tas kabin!). Sebaliknya,{" "}
+              <strong>Powerbank (maks 20.000 mAh) &amp; obat rutin</strong>{" "}
+              WAJIB dibawa di tas kabin (dilarang masuk bagasi bawah).
+            </div>
+          </div>
           <div className="bg-white rounded-2xl border border-[#e5e0d5] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex flex-wrap gap-2">
               {[
@@ -1494,6 +1761,82 @@ function ToolsContent() {
               );
             })}
           </div>
+        </div>
+      ) : null}
+
+      {/* Fullscreen Ultra Battery Saver (AMOLED Pure Black) Modal */}
+      {batterySaverActive ? (
+        <div className="fixed inset-0 z-50 bg-black text-zinc-100 p-6 flex flex-col justify-between overflow-y-auto">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+              <BatteryCharging className="w-4 h-4" />
+              MODE HEMAT BATERAI DARURAT
+            </span>
+            <button
+              type="button"
+              onClick={() => setBatterySaverActive(false)}
+              className="px-3 py-1.5 rounded-lg border border-zinc-700 text-xs font-bold text-zinc-300 cursor-pointer"
+            >
+              Keluar Mode
+            </button>
+          </div>
+
+          <div className="max-w-md w-full mx-auto space-y-5 my-6">
+            <div className="text-center">
+              <p className="text-6xl font-mono font-extrabold text-white tracking-tight">
+                {clockText}
+              </p>
+              <p className="text-xs text-zinc-400 mt-1">
+                {idCard.fullName || "Jamaah Indonesia"} • {idCard.kloter}
+              </p>
+            </div>
+
+            <Link
+              href="/lacak"
+              onClick={() => setBatterySaverActive(false)}
+              className="block w-full py-4 rounded-2xl bg-red-700 text-white text-center font-extrabold text-base border border-red-500"
+            >
+              🆘 BUKA SOS / KIRIM LOKASI
+            </Link>
+
+            <div className="rounded-2xl border border-zinc-800 p-4 space-y-2 text-xs">
+              <p className="text-amber-400 font-bold uppercase">
+                Hotel &amp; Muthawwif
+              </p>
+              <p>
+                <strong>Makkah:</strong> {idCard.hotelMakkah || "-"}
+              </p>
+              <p>
+                <strong>Madinah:</strong> {idCard.hotelMadinah || "-"}
+              </p>
+              <p>
+                <strong>Kamar:</strong>{" "}
+                {hotelRoom.roomNumber || hotelRoom.tower || "Belum dicatat"}
+              </p>
+              <p>
+                <strong>Muthawwif:</strong> {idCard.guideName} ({idCard.guidePhone})
+              </p>
+            </div>
+
+            {spots.length > 0 ? (
+              <div className="rounded-2xl border border-zinc-800 p-4 space-y-1 text-xs">
+                <p className="text-emerald-400 font-bold uppercase">
+                  Pintu / Penanda Terakhir
+                </p>
+                <p className="font-bold text-sm text-white">
+                  {spots[0].kind}: {spots[0].label}
+                </p>
+                {spots[0].note ? (
+                  <p className="text-zinc-400">{spots[0].note}</p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          <p className="text-center text-[11px] text-zinc-500">
+            Darurat Saudi: 911 / 997 • Turunkan kecerahan layar untuk hemat daya
+            maksimal.
+          </p>
         </div>
       ) : null}
 

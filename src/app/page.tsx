@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  BatteryCharging,
   BookOpen,
   Clock,
   Globe2,
@@ -42,23 +43,25 @@ interface QuickToolItem {
 }
 
 const PINNABLE_TOOLS: QuickToolItem[] = [
+  { id: "dzikir", href: "/ibadah?tab=tasbih", label: "Dzikir Pagi, Petang & Ba'da Sholat", keywords: "dzikir pagi petang setelah sholat tasbih pengingat playlist bus" },
   { id: "tawaf", href: "/manasik?tab=counter", label: "Counter Tawaf & Sa'i", keywords: "tawaf sai putaran counter" },
   { id: "kiblat", href: "/kiblat", label: "Kompas Kiblat", keywords: "kiblat kompas kabah arah" },
-  { id: "ikon-arab", href: "/terjemahan", label: "Terjemahan & Ikon Arab", keywords: "arab terjemahan suara ikon angka rambu" },
-  { id: "pintu", href: "/tools?tab=pintu", label: "Ingat Pintu, Bus & Koper", keywords: "pintu sandal bus koper parkir" },
-  { id: "idcard", href: "/tools?tab=idcard", label: "Kartu ID QR & Kontak", keywords: "kartu id qr darurat kontak muthawwif" },
+  { id: "ikon-arab", href: "/terjemahan", label: "Terjemahan, Ikon & Menu Arab", keywords: "arab terjemahan suara ikon angka rambu menu makanan albaik" },
+  { id: "pintu", href: "/tools?tab=pintu", label: "Pintu, Koper & Kamar Hotel", keywords: "pintu sandal bus koper parkir kamar hotel tower lift wifi" },
+  { id: "idcard", href: "/tools?tab=idcard", label: "Kartu ID QR, Cetak & Kontak", keywords: "kartu id qr darurat kontak muthawwif cetak print pdf" },
   { id: "titipan", href: "/ibadah?tab=titipan", label: "Buku Titipan Doa", keywords: "titipan doa keluarga" },
-  { id: "jenazah", href: "/ibadah?tab=jenazah", label: "Sholat Jenazah & Pesawat", keywords: "jenazah pesawat tayamum jamak qashar" },
-  { id: "denah", href: "/panduan?tab=denah", label: "Denah SVG & Fiqih Haid", keywords: "denah haramain nabawi haid muslimah fiqih jumrah askar jumat" },
-  { id: "suar", href: "/tools?tab=suar", label: "Suar Malam & Silent Masjid", keywords: "suar lightstick malam silent masjid" },
-  { id: "budget", href: "/perjalanan?tab=budget", label: "Budget, Tawar & Bagasi", keywords: "budget belanja tawar koper bagasi oleh-oleh" },
-  { id: "obat", href: "/perjalanan?tab=kesehatan", label: "Obat Lansia & P3K Arab", keywords: "obat lansia p3k sakit dokter apotek" },
-  { id: "brankas", href: "/persiapan?tab=brankas", label: "Brankas Dokumen & SIM", keywords: "paspor visa nusuk sim esim countdown tabungan backup" },
-  { id: "tahlil", href: "/ziarah?tab=tahlil", label: "Ziarah, Tahlil & Surah", keywords: "ziarah kubur tahlil surah kahfi mulk wali songo" },
-  { id: "kurs", href: "/tools?tab=kurs", label: "Konverter Riyal (SAR)", keywords: "kurs riyal rupiah sar idr" },
+  { id: "jenazah", href: "/ibadah?tab=jenazah", label: "Jenazah, Pesawat & Jamak Qashar", keywords: "jenazah pesawat tayamum jamak qashar wizard safar" },
+  { id: "denah", href: "/panduan?tab=denah", label: "Denah, Cek Ihram & Fiqih", keywords: "denah haramain nabawi haid muslimah fiqih jumrah askar jumat ihram parfum sabun" },
+  { id: "suar", href: "/tools?tab=suar", label: "Suar Malam & Hemat Baterai", keywords: "suar lightstick malam silent masjid baterai amoled" },
+  { id: "budget", href: "/perjalanan?tab=budget", label: "Budget, Tawar & Patungan", keywords: "budget belanja tawar patungan split bill koper bagasi oleh-oleh" },
+  { id: "obat", href: "/perjalanan?tab=kesehatan", label: "Obat Lansia & Apotek Saudi", keywords: "obat lansia p3k sakit dokter apotek nahdi lecet batuk" },
+  { id: "brankas", href: "/persiapan?tab=brankas", label: "Brankas, Bagasi Bandara & SIM", keywords: "paspor visa nusuk sim esim countdown tabungan backup bagasi kabin gunting zamzam" },
+  { id: "tahlil", href: "/ziarah?tab=tahlil", label: "Ziarah Wali Songo, Tahlil & Surah", keywords: "ziarah kubur tahlil surah kahfi mulk wali songo silsilah" },
+  { id: "kurs", href: "/tools?tab=kurs", label: "Kurs Riyal & Umroh Plus", keywords: "kurs riyal rupiah sar idr lira turki mesir dubai yordania" },
+  { id: "pamitan", href: "/perjalanan?tab=keluarga", label: "Kabar Aman & Pamitan WA", keywords: "pamitan berangkat pulang mabrur wa keluarga jam" },
 ];
 
-const DEFAULT_PINNED_TOOL_IDS = ["tawaf", "kiblat", "ikon-arab", "pintu"];
+const DEFAULT_PINNED_TOOL_IDS = ["dzikir", "tawaf", "ikon-arab", "pintu"];
 
 const MAIN_HUBS = [
   {
@@ -289,6 +292,82 @@ export default function HomePage() {
     pinnedToolIds.includes(t.id)
   );
 
+  // Real-Time Waktu Mustajab & Sunnah Saat Ini Indicator
+  const mustajabNow = useMemo(() => {
+    if (!now || !schedule) return null;
+    const nowMs = now.getTime();
+    const isFriday = now.getDay() === 5;
+    const subuhMs = schedule.items.find((p) => p.key === "fajr")?.time.getTime() ?? 0;
+    const syuruqMs = schedule.items.find((p) => p.key === "sunrise")?.time.getTime() ?? 0;
+    const dzuhurMs = schedule.items.find((p) => p.key === "dhuhr")?.time.getTime() ?? 0;
+    const asharMs = schedule.items.find((p) => p.key === "asr")?.time.getTime() ?? 0;
+    const maghribMs = schedule.items.find((p) => p.key === "maghrib")?.time.getTime() ?? 0;
+    const lastThirdStartMs = subuhMs > 0 ? subuhMs - 3 * 60 * 60 * 1000 : 0;
+    const dhuhaStartMs = syuruqMs > 0 ? syuruqMs + 15 * 60 * 1000 : 0;
+
+    if (lastThirdStartMs > 0 && nowMs >= lastThirdStartMs && nowMs < subuhMs) {
+      return {
+        badge: "Sepertiga Malam Terakhir",
+        title: "Waktu Paling Mustajab — Tahajud, Istighfar & Hajat",
+        dua: "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ",
+        href: "/manasik?tab=doa",
+        cta: "Buka Doa Mustajab",
+      };
+    }
+    if (isFriday && asharMs > 0 && nowMs >= asharMs && nowMs < maghribMs) {
+      return {
+        badge: "Jumat Ba'da Ashar",
+        title: "Waktu Mustajab Hari Jumat — Perbanyak Doa & Shalawat!",
+        dua: "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ",
+        href: "/ibadah?tab=tasbih",
+        cta: "Dzikir Petang & Shalawat",
+      };
+    }
+    if (subuhMs > 0 && nowMs >= subuhMs && nowMs < syuruqMs + 60 * 60 * 1000) {
+      return {
+        badge: "Waktu Dzikir Pagi",
+        title: "Waktunya Dzikir Pagi (Ba'da Subuh) untuk Penjagaan Diri",
+        dua: "بِسْمِ اللهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ",
+        href: "/ibadah?tab=tasbih",
+        cta: "Baca Dzikir Pagi",
+      };
+    }
+    if (dhuhaStartMs > 0 && nowMs >= dhuhaStartMs && nowMs < dzuhurMs - 15 * 60 * 1000) {
+      return {
+        badge: "Waktu Sholat Dhuha",
+        title: "Sunnah Sholat Dhuha (2–8 Rakaat) & Doa Kelapangan Rezeki",
+        dua: "اللَّهُمَّ اغْفِرْ لِي وَتُبْ عَلَيَّ إِنَّكَ أَنْتَ التَّوَّابُ الرَّحِيمُ",
+        href: "/sholat",
+        cta: "Lihat Jadwal Dhuha",
+      };
+    }
+    if (asharMs > 0 && nowMs >= asharMs && nowMs < maghribMs) {
+      return {
+        badge: "Waktu Dzikir Petang",
+        title: "Waktunya Dzikir Petang (Ba'da Ashar) Menjelang Maghrib",
+        dua: "أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ وَالْحَمْدُ لِلَّهِ",
+        href: "/ibadah?tab=tasbih",
+        cta: "Baca Dzikir Petang",
+      };
+    }
+    if (schedule.msUntilNext > 0 && schedule.msUntilNext <= 15 * 60 * 1000) {
+      return {
+        badge: "Menjelang Adzan & Iqamah",
+        title: "Bersiap ke Masjid — Doa antara Adzan & Iqamah Tidak Tertolak",
+        dua: "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ",
+        href: "/ibadah?tab=tasbih",
+        cta: "Dzikir Ba'da Sholat",
+      };
+    }
+    return {
+      badge: "Dzikir & Doa Harian",
+      title: "Jaga Lisan dengan Dzikir Ba'da Sholat, Istighfar & Shalawat",
+      dua: "سُبْحَانَ اللهِ وَبِحَمْدِهِ، سُبْحَانَ اللهِ الْعَظِيمِ",
+      href: "/ibadah?tab=tasbih",
+      cta: "Buka Dzikir & Pengingat",
+    };
+  }, [now, schedule]);
+
   return (
     <div className="space-y-5">
       {/* Compact Hero with Auto-Detected Location */}
@@ -343,6 +422,13 @@ export default function HomePage() {
                 <Globe2 className="w-3.5 h-3.5" />
                 <span>Cek Daerah Lain</span>
               </Link>
+              <Link
+                href="/tools?tab=suar&battery=1"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-black/35 border border-white/20 text-[#e5c774] hover:bg-black/50"
+              >
+                <BatteryCharging className="w-3.5 h-3.5" />
+                <span>Hemat Baterai</span>
+              </Link>
             </div>
           </div>
 
@@ -391,29 +477,31 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Global Quick Search Bar */}
-      <div className="relative">
-        <Search className="w-4 h-4 text-[#52635c] absolute left-4 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          value={searchQ}
-          onChange={(e) => setSearchQ(e.target.value)}
-          placeholder="Cari cepat fitur, doa, destinasi, fiqih, atau kata Arab (mis. tawaf, haid, quba, kurs, obat)..."
-          className="w-full pl-11 pr-10 py-3.5 rounded-2xl bg-white border border-[#e5e0d5] text-sm shadow-xs focus:outline-none focus:border-[#0b4f3a]"
-        />
-        {searchQ ? (
-          <button
-            type="button"
-            onClick={() => setSearchQ("")}
-            aria-label="Hapus pencarian"
-            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#52635c] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        ) : null}
+      {/* Global Quick Search Bar (Fixed icon wrapper strictly around input) */}
+      <div className="space-y-2">
+        <div className="relative">
+          <Search className="w-4 h-4 text-[#52635c] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQ}
+            onChange={(e) => setSearchQ(e.target.value)}
+            placeholder="Cari cepat fitur, dzikir, doa, destinasi, fiqih, atau kata Arab (mis. dzikir, tawaf, ihram, albaik, obat)..."
+            className="w-full pl-11 pr-10 py-3.5 rounded-2xl bg-white border border-[#e5e0d5] text-sm shadow-xs focus:outline-none focus:border-[#0b4f3a]"
+          />
+          {searchQ ? (
+            <button
+              type="button"
+              onClick={() => setSearchQ("")}
+              aria-label="Hapus pencarian"
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-[#52635c] hover:text-[#17231e] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          ) : null}
+        </div>
 
         {searchResults.length > 0 ? (
-          <div className="mt-2 bg-white rounded-2xl border border-[#e5e0d5] shadow-lg divide-y divide-[#f0ece3] overflow-hidden">
+          <div className="bg-white rounded-2xl border border-[#e5e0d5] shadow-lg divide-y divide-[#f0ece3] overflow-hidden">
             {searchResults.map((res, idx) => (
               <Link
                 key={`${res.href}-${idx}`}
@@ -437,6 +525,41 @@ export default function HomePage() {
           </div>
         ) : null}
       </div>
+
+      {/* Indikator Real-Time Waktu Mustajab & Dzikir Saat Ini */}
+      {mustajabNow ? (
+        <section className="bg-white rounded-2xl border border-[#e5e0d5] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
+          <div className="space-y-1 min-w-0">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#f6ecd2] text-[#7a5811]">
+              <Sparkles className="w-3 h-3" />
+              {mustajabNow.badge}
+            </span>
+            <p className="font-bold text-sm text-[#17231e]">
+              {mustajabNow.title}
+            </p>
+            <p className="font-arabic text-lg text-[#0b4f3a] truncate">
+              {mustajabNow.dua}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void playSpeech(mustajabNow.dua, "ar")}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-[#0b4f3a] text-xs font-bold cursor-pointer"
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              Dengar
+            </button>
+            <Link
+              href={mustajabNow.href}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0b4f3a] text-white text-xs font-bold"
+            >
+              {mustajabNow.cta}
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </section>
+      ) : null}
 
       {/* Priority SOS & Admin Row */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3.5">

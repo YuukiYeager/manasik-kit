@@ -3,12 +3,14 @@
 import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
+  AlertTriangle,
   CalendarClock,
   Camera,
   CheckCircle2,
   DatabaseBackup,
   Download,
   FolderLock,
+  Luggage,
   PiggyBank,
   ShieldCheck,
   Smartphone,
@@ -288,7 +290,7 @@ function PersiapanContent() {
         {[
           { id: "countdown", label: "Countdown & H-60", icon: CalendarClock },
           { id: "brankas", label: "Brankas Dokumen", icon: FolderLock },
-          { id: "sim", label: "SIM Saudi & Nusuk", icon: Smartphone },
+          { id: "sim", label: "Bagasi, Bandara & SIM", icon: Smartphone },
           { id: "tabungan", label: "Kalkulator Tabungan", icon: PiggyBank },
           { id: "backup", label: "Backup & Restore", icon: DatabaseBackup },
         ].map((item) => {
@@ -509,9 +511,60 @@ function PersiapanContent() {
         </div>
       ) : null}
 
-      {/* TAB 3: SIM CARD / eSIM SAUDI & APLIKASI WAJIB */}
+      {/* TAB 3: ATURAN BAGASI BANDARA, SIM CARD / eSIM SAUDI & APLIKASI WAJIB */}
       {tab === "sim" ? (
         <div className="space-y-5">
+          {/* PERINGATAN BARANG TERLARANG KABIN DITARUH DI PALING ATAS */}
+          <section className="bg-red-50 border-2 border-red-200 rounded-3xl p-5 space-y-3">
+            <h2 className="font-bold text-base text-red-950 flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-red-600 shrink-0" />
+              ⚠️ BACA SEBELUM KE BANDARA: Aturan Bagasi &amp; Barang Sering Disita
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm">
+              <div className="bg-white rounded-2xl border border-red-200 p-4 space-y-1.5">
+                <p className="font-bold text-red-800">
+                  ❌ DILARANG di Tas Kabin (Masuk Koper Bagasi Bawah)
+                </p>
+                <ul className="list-disc pl-4 space-y-1 text-[#17231e]">
+                  <li>
+                    <strong>Gunting kecil tahallul, gunting kuku &amp; pisau cukur</strong>{" "}
+                    (paling sering disita di X-Ray!).
+                  </li>
+                  <li>
+                    Cairan / gel / madu / parfum / sambal ukuran{" "}
+                    <strong>di atas 100 ml</strong> per wadah.
+                  </li>
+                  <li>
+                    Air Zamzam botolan pribadi dalam tas kabin (botol &gt;100 ml
+                    dilarang masuk kabin; galon 5L resmi masuk bagasi khusus).
+                  </li>
+                </ul>
+              </div>
+              <div className="bg-white rounded-2xl border border-emerald-200 p-4 space-y-1.5">
+                <p className="font-bold text-[#0b4f3a] flex items-center gap-1.5">
+                  <Luggage className="w-4 h-4" />
+                  ✅ WAJIB di Tas Kabin (Maks 7 kg) &amp; Jatah Maskapai
+                </p>
+                <ul className="list-disc pl-4 space-y-1 text-[#17231e]">
+                  <li>
+                    <strong>Powerbank (maks 20.000 mAh / 100 Wh)</strong> &amp;
+                    baterai cadangan WAJIB di kabin (dilarang di bagasi bawah).
+                  </li>
+                  <li>
+                    Paspor, uang, obat pribadi + resep dokter, dan 1 set kain
+                    ihram/baju ganti (jaga-jaga koper telat).
+                  </li>
+                  <li>
+                    <strong>Garuda / Saudia / Lion / Emirates:</strong> Bagasi
+                    tercatat umumnya 23–30 kg + 1 galon resmi{" "}
+                    <strong>Air Zamzam 5 Liter</strong> (gratis khusus visa
+                    Haji/Umroh sesuai kebijakan maskapai).
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {SAUDI_SIM_PROVIDERS.map((p) => (
               <div

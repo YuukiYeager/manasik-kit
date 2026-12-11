@@ -3,6 +3,7 @@
 import React, { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
+  AlertTriangle,
   BookOpen,
   ExternalLink,
   Home,
@@ -20,6 +21,18 @@ import {
 } from "@/data/ziarah";
 import { playSpeech, stopSpeech } from "@/lib/audio";
 import HubSubNav from "@/components/HubSubNav";
+
+const WALI_SONGO_PROFILES = [
+  { no: 1, title: "Sunan Gresik", realName: "Syekh Maulana Malik Ibrahim", city: "Gresik, Jawa Timur", focus: "Perintis dakwah Islam di Jawa melalui perdagangan, pertanian & pengobatan." },
+  { no: 2, title: "Sunan Ampel", realName: "Raden Rahmat", city: "Surabaya, Jawa Timur", focus: "Pendiri Pesantren Ampeldenta & ajaran Moh Limo; guru para wali." },
+  { no: 3, title: "Sunan Bonang", realName: "Maulana Makhdum Ibrahim", city: "Tuban, Jawa Timur", focus: "Putra Sunan Ampel; berdakwah melalui sastra suluk & gamelan bonang." },
+  { no: 4, title: "Sunan Drajat", realName: "Raden Qasim", city: "Lamongan, Jawa Timur", focus: "Dakwah kepedulian sosial, santunan fakir miskin & Catur Piwulang." },
+  { no: 5, title: "Sunan Giri", realName: "Raden Paku (Prabu Satmata)", city: "Gresik, Jawa Timur", focus: "Pengembang pesantren & penyebaran Islam hingga Maluku dan Nusantara Timur." },
+  { no: 6, title: "Sunan Kalijaga", realName: "Raden Mas Said", city: "Demak (Kadilangu), Jawa Tengah", focus: "Berdakwah santun melalui budaya Jawa, wayang, tembang & arsitektur Masjid Demak." },
+  { no: 7, title: "Sunan Kudus", realName: "Syekh Ja'far Shadiq", city: "Kudus, Jawa Tengah", focus: "Toleransi beragama yang tinggi & pendiri Masjid Menara Kudus." },
+  { no: 8, title: "Sunan Muria", realName: "Raden Umar Said", city: "Kudus (Gunung Muria), Jawa Tengah", focus: "Putra Sunan Kalijaga; berdakwah ke masyarakat pedesaan, petani & nelayan." },
+  { no: 9, title: "Sunan Gunung Jati", realName: "Syarif Hidayatullah", city: "Cirebon, Jawa Barat", focus: "Penyebar Islam di Jawa Barat & pendiri Kesultanan Cirebon serta Banten." },
+];
 
 function speakText(text: string, lang: "ar-SA" | "id-ID") {
   void playSpeech(text, lang === "ar-SA" ? "ar" : "id");
@@ -201,49 +214,92 @@ function ZiarahContent() {
               );
             })}
           </div>
+
+          {/* Ringkasan Biografi & Silsilah 9 Wali Songo */}
+          <section className="bg-white rounded-3xl border border-[#e5e0d5] p-5 space-y-3.5">
+            <div>
+              <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                <Landmark className="w-5 h-5 text-[#c89b3c]" />
+                Ringkasan Biografi &amp; Lokasi 9 Wali Songo
+              </h2>
+              <p className="text-xs text-[#52635c]">
+                Kenali nama asli, wilayah dakwah, dan keteladanan para wali
+                sebelum berziarah.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {WALI_SONGO_PROFILES.map((w) => (
+                <div
+                  key={w.no}
+                  className="rounded-2xl bg-[#faf8f3] border border-[#e5e0d5] p-3.5 space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-sm text-[#0b4f3a]">
+                      {w.no}. {w.title}
+                    </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#e5e0d5] text-[#8a6518]">
+                      {w.city.split(",")[0]}
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold text-[#17231e]">
+                    {w.realName}
+                  </p>
+                  <p className="text-[11px] text-[#52635c] leading-relaxed">
+                    {w.focus}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
       ) : null}
 
       {/* TAB 2: PANDUAN ZIARAH KUBUR & TAHLIL RINGKAS */}
       {tab === "tahlil" ? (
         <div className="space-y-5">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-5 bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-3">
-              <h2 className="font-bold text-base text-[#17231e]">
-                Adab Ziarah Kubur Umum
-              </h2>
-              <ul className="list-disc pl-5 space-y-2 text-xs sm:text-sm text-[#17231e]">
-                {ZIARAH_KUBUR_GUIDE.etiquette.map((e, i) => (
-                  <li key={i}>{e}</li>
-                ))}
-              </ul>
-            </div>
+          {/* PERINGATAN ADAB & LARANGAN DITARUH DI PALING ATAS */}
+          <div className="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 space-y-2">
+            <h2 className="font-bold text-sm sm:text-base text-amber-950 flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0" />
+              ⚠️ BACA DULU: Adab &amp; Larangan Penting Sebelum Ziarah Kubur
+            </h2>
+            <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-amber-950">
+              <li>
+                <strong>Luruskan niat &amp; tauhid:</strong> Ziarah kubur
+                bertujuan mengingat akhirat dan <strong>mendoakan</strong>{" "}
+                penghuni kubur — dilarang meminta hajat kepada penghuni kubur
+                atau menganggap nisan memiliki kekuatan gaib.
+              </li>
+              {ZIARAH_KUBUR_GUIDE.etiquette.map((e, i) => (
+                <li key={i}>{e}</li>
+              ))}
+            </ul>
+          </div>
 
-            <div className="lg:col-span-7 bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-bold text-base text-[#17231e]">
-                  Salam Masuk Area Pemakaman
-                </h2>
-                <button
-                  type="button"
-                  onClick={() =>
-                    speakText(ZIARAH_KUBUR_GUIDE.salamArabic, "ar-SA")
-                  }
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-[#0b4f3a] text-xs font-bold cursor-pointer"
-                >
-                  <Volume2 className="w-4 h-4" /> Audio Arab
-                </button>
-              </div>
-              <p className="font-arabic text-2xl text-right bg-[#faf8f3] p-4 rounded-xl">
-                {ZIARAH_KUBUR_GUIDE.salamArabic}
-              </p>
-              <p className="text-xs italic text-[#0b4f3a]">
-                {ZIARAH_KUBUR_GUIDE.salamLatin}
-              </p>
-              <p className="text-xs sm:text-sm text-[#52635c]">
-                &ldquo;{ZIARAH_KUBUR_GUIDE.salamMeaning}&rdquo;
-              </p>
+          <div className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-bold text-base text-[#17231e]">
+                Salam Masuk Area Pemakaman
+              </h2>
+              <button
+                type="button"
+                onClick={() =>
+                  speakText(ZIARAH_KUBUR_GUIDE.salamArabic, "ar-SA")
+                }
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-[#0b4f3a] text-xs font-bold cursor-pointer"
+              >
+                <Volume2 className="w-4 h-4" /> Audio Arab
+              </button>
             </div>
+            <p className="font-arabic text-2xl text-right bg-[#faf8f3] p-4 rounded-xl">
+              {ZIARAH_KUBUR_GUIDE.salamArabic}
+            </p>
+            <p className="text-xs italic text-[#0b4f3a]">
+              {ZIARAH_KUBUR_GUIDE.salamLatin}
+            </p>
+            <p className="text-xs sm:text-sm text-[#52635c]">
+              &ldquo;{ZIARAH_KUBUR_GUIDE.salamMeaning}&rdquo;
+            </p>
           </div>
 
           <section className="space-y-3">
