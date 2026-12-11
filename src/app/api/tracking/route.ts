@@ -121,7 +121,11 @@ export async function POST(request: NextRequest) {
         : null;
 
     const status: PilgrimStatus =
-      body.status === "sos" || body.status === "found" ? body.status : "normal";
+      body.status === "sos" ||
+      body.status === "assistance" ||
+      body.status === "found"
+        ? body.status
+        : "normal";
 
     const id =
       (body.id || "").trim() ||
@@ -131,6 +135,19 @@ export async function POST(request: NextRequest) {
         .slice(0, 24)}`;
 
     const nowIso = new Date().toISOString();
+
+    // Preserve up to last 10 GPS breadcrumbs for this pilgrim
+    const existingList = await listPilgrims("ALL");
+    const prevRecord = existingList.find((p) => p.id === id);
+    const prevTrail = prevRecord?.trail ?? [];
+    const lastPt = prevTrail[prevTrail.length - 1];
+    const movedEnough =
+      !lastPt ||
+      Math.abs(lastPt.lat - lat) > 0.00004 ||
+      Math.abs(lastPt.lng - lng) > 0.00004;
+    const nextTrail = movedEnough
+      ? [...prevTrail, { lat, lng, at: nowIso }].slice(-10)
+      : prevTrail;
 
     const record: PilgrimLocation = {
       id,
@@ -159,6 +176,7 @@ export async function POST(request: NextRequest) {
           : null,
       status,
       sosTriggeredAt: status === "sos" ? nowIso : null,
+      trail: nextTrail,
       updatedAt: nowIso,
       isDemo: false,
     };
@@ -217,10 +235,14 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ ok: true, deletedId: id });
     }
 
-    const status: PilgrimStatus =
-      body.status === "sos" || body.status === "found" ? body.status : "normal";
+    const nextStatus: PilgrimStatus =
+      body.status === "sos" ||
+      body.status === "assistance" ||
+      body.status === "found"
+        ? body.status
+        : "normal";
 
-    const updated = await updatePilgrimStatus(id, status, body.note);
+    const updated = await updatePilgrimStatus(id, nextStatus, body.note);
     if (!updated) {
       return NextResponse.json(
         { error: "Data jamaah tidak ditemukan." },
@@ -228,7 +250,7 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    metric("tracking.status_changed", 1, { outcome: "success", status });
+    metric("tracking.status_changed", 1, { outcome: "success", status: nextStatus });
     return NextResponse.json({ ok: true, pilgrim: updated });
   } catch (error) {
     metric("tracking.status_changed", 1, { outcome: "error" });

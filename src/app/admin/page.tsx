@@ -11,6 +11,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Download,
   ExternalLink,
   Layers,
   Lock,
@@ -173,6 +174,58 @@ export default function AdminPage() {
   const [annMessage, setAnnMessage] = useState("");
   const [annPriority, setAnnPriority] = useState<"normal" | "penting">("penting");
   const [annStatus, setAnnStatus] = useState("");
+  const [waTplCopied, setWaTplCopied] = useState<string | null>(null);
+
+  const WA_TEMPLATES = [
+    {
+      id: "wa-subuh",
+      label: "Kumpul Subuh",
+      text: "Assalamu'alaikum jamaah KLOTER-12 🤲\nMari kita bersiap menuju masjid 45 menit sebelum Adzan Subuh. Jangan lupa bawa kartu ID, kantong sandal & botol minum. Jaga kondisi tubuh ya.",
+    },
+    {
+      id: "wa-miqat",
+      label: "Persiapan Miqat",
+      text: "Assalamu'alaikum jamaah KLOTER-12 🕌\nBesok pukul 07:00 WAS kita berkumpul di lobi hotel sudah mandi sunnah & berpakaian ihram lengkap untuk mengambil Miqat. Mohon hadir 15 menit lebih awal.",
+    },
+    {
+      id: "wa-ziarah",
+      label: "Ziarah Kota",
+      text: "Assalamu'alaikum jamaah KLOTER-12 🚌\nHari ini agenda Ziarah (Quba, Jabal Uhud, Pasar Kurma). Kumpul di lobi pukul 07:30 WAS, bus rombongan menunggu di depan lobi. Bawa payung & kacamata hitam.",
+    },
+    {
+      id: "wa-koper",
+      label: "Kumpul Koper H-1",
+      text: "Assalamu'alaikum jamaah KLOTER-12 🧳\nPengumuman kepulangan: koper besar harap diletakkan di depan pintu kamar masing-masing malam ini pukul 21:00 WAS. Pastikan berat maksimal batas maskapai & tempel stiker rombongan.",
+    },
+  ];
+
+  const exportPilgrimsCsv = () => {
+    const rows = [
+      ["Nama", "Rombongan", "Kloter/Kamar", "Hotel", "Status", "Gedung", "Lantai", "Patokan", "Naik Bus", "Update Terakhir"],
+      ...(snapshot?.pilgrims || []).map((p) => [
+        p.name,
+        p.groupCode,
+        p.kloter || "-",
+        p.hotel || "-",
+        p.status,
+        p.building,
+        p.floor,
+        p.gateOrLandmark || "-",
+        boardedIds.includes(p.id) ? "YA" : "BELUM",
+        p.updatedAt,
+      ]),
+    ];
+    const csv = rows
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `laporan-jamaah-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     try {
@@ -603,13 +656,22 @@ export default function AdminPage() {
                   : " • Semua jamaah sudah lengkap di bus!"}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setBoardedIds([])}
-              className="px-3 py-1.5 rounded-xl bg-[#faf8f3] border border-[#e5e0d5] text-xs font-bold cursor-pointer"
-            >
-              Reset Absensi
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={exportPilgrimsCsv}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0b4f3a] text-white text-xs font-bold cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" /> Ekspor CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => setBoardedIds([])}
+                className="px-3 py-1.5 rounded-xl bg-[#faf8f3] border border-[#e5e0d5] text-xs font-bold cursor-pointer"
+              >
+                Reset Absensi
+              </button>
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -827,6 +889,28 @@ export default function AdminPage() {
             {annStatus ? (
               <p className="text-xs font-semibold text-[#0b4f3a]">{annStatus}</p>
             ) : null}
+
+            <div className="pt-3 border-t border-[#f0ece3] space-y-2">
+              <p className="text-xs font-bold text-[#52635c]">
+                Template Siaran Cepat WA Grup Rombongan (1-Klik Salin):
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {WA_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(tpl.text).catch(() => {});
+                      setWaTplCopied(tpl.id);
+                      setTimeout(() => setWaTplCopied(null), 1800);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#f6ecd2] text-[#7a5811] text-xs font-bold cursor-pointer"
+                  >
+                    {waTplCopied === tpl.id ? "✓ Disalin!" : `Salin: ${tpl.label}`}
+                  </button>
+                ))}
+              </div>
+            </div>
           </form>
 
           <div className="lg:col-span-6 space-y-2.5">
@@ -955,6 +1039,10 @@ export default function AdminPage() {
             <span className="inline-flex items-center gap-1.5 text-red-700">
               <span className="w-2.5 h-2.5 rounded-full bg-red-600" /> SOS
             </span>
+            <span className="inline-flex items-center gap-1.5 text-orange-700">
+              <span className="w-2.5 h-2.5 rounded-full bg-orange-500" /> Kursi
+              Roda
+            </span>
             <span className="inline-flex items-center gap-1.5 text-emerald-800">
               <span className="w-2.5 h-2.5 rounded-full bg-[#0b4f3a]" /> Aman
             </span>
@@ -1073,16 +1161,20 @@ export default function AdminPage() {
                     className={`px-2.5 py-1 rounded-full text-xs font-extrabold uppercase shrink-0 ${
                       isSos
                         ? "bg-red-600 text-white"
-                        : p.status === "found"
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-emerald-100 text-emerald-800"
+                        : p.status === "assistance"
+                          ? "bg-orange-500 text-white"
+                          : p.status === "found"
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-emerald-100 text-emerald-800"
                     }`}
                   >
                     {isSos
                       ? "SOS TERSESAT"
-                      : p.status === "found"
-                        ? "Ditemukan"
-                        : "Aman"}
+                      : p.status === "assistance"
+                        ? "KURSI RODA / LELAH"
+                        : p.status === "found"
+                          ? "Ditemukan"
+                          : "Aman"}
                   </span>
                 </div>
 

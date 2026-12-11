@@ -166,7 +166,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="p-5 border-b border-white/10">
           <Link href="/" className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-[#122720] border border-[#e5c774]/60 flex items-center justify-center shrink-0">
-              <span className="font-arabic text-xl text-[#e5c774] leading-none">
+              <span className="font-arabic text-2xl text-[#e5c774] !leading-none -translate-y-1 select-none">
                 م
               </span>
             </div>
@@ -250,7 +250,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <div className="px-3.5 h-15 flex items-center justify-between gap-2">
             <Link href="/" className="flex items-center gap-2 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-[#0b4f3a] border border-[#d4af57]/60 flex items-center justify-center shrink-0">
-                <span className="font-arabic text-lg text-[#e5c774] leading-none">
+                <span className="font-arabic text-xl text-[#e5c774] !leading-none -translate-y-0.5 select-none">
                   م
                 </span>
               </div>

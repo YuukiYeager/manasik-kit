@@ -44,6 +44,12 @@ function createInitialDemoPilgrims(): PilgrimLocation[] {
       batteryLevel: 34,
       status: "sos",
       sosTriggeredAt: new Date(now - 3 * 60 * 1000).toISOString(),
+      trail: [
+        { lat: 21.42255, lng: 39.8266, at: new Date(now - 12 * 60 * 1000).toISOString() },
+        { lat: 21.42285, lng: 39.82715, at: new Date(now - 8 * 60 * 1000).toISOString() },
+        { lat: 21.42318, lng: 39.82745, at: new Date(now - 5 * 60 * 1000).toISOString() },
+        { lat: 21.42348, lng: 39.82765, at: new Date(now - 90 * 1000).toISOString() },
+      ],
       updatedAt: new Date(now - 90 * 1000).toISOString(),
       isDemo: true,
     },
@@ -231,10 +237,12 @@ export async function listPilgrims(groupCode?: string): Promise<PilgrimLocation[
     );
   }
 
-  // Sort: SOS first, then most recently updated
+  // Sort: SOS first, then assistance (wheelchair/fatigue), then most recently updated
+  const rank = (s: PilgrimLocation["status"]) =>
+    s === "sos" ? 0 : s === "assistance" ? 1 : 2;
   return pilgrims.sort((a, b) => {
-    if (a.status === "sos" && b.status !== "sos") return -1;
-    if (b.status === "sos" && a.status !== "sos") return 1;
+    const diff = rank(a.status) - rank(b.status);
+    if (diff !== 0) return diff;
     return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
   });
 }

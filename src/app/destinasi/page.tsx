@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Car,
   Clock,
@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Lightbulb,
   MapPin,
+  Pin,
   Search,
   Sparkles,
   Square,
@@ -58,6 +59,26 @@ export default function DestinasiPage() {
     "Semua" | "Masjidil Haram" | "Masjid Nabawi"
   >("Semua");
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [pinnedDestIds, setPinnedDestIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("manasik_pinned_dest_v1");
+      if (saved) setPinnedDestIds(JSON.parse(saved));
+    } catch {}
+  }, []);
+
+  const togglePinDest = (id: string) => {
+    setPinnedDestIds((prev) => {
+      const next = prev.includes(id)
+        ? prev.filter((x) => x !== id)
+        : [id, ...prev];
+      try {
+        localStorage.setItem("manasik_pinned_dest_v1", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const toggleAudioGuide = (id: string, text: string) => {
     if (speakingId === id) {
@@ -82,6 +103,10 @@ export default function DestinasiPage() {
       item.category.toLowerCase().includes(q) ||
       item.city.toLowerCase().includes(q)
     );
+  }).sort((a, b) => {
+    const ap = pinnedDestIds.includes(a.id) ? 1 : 0;
+    const bp = pinnedDestIds.includes(b.id) ? 1 : 0;
+    return bp - ap;
   });
 
   const filteredGates = GATE_DIRECTORY.filter(
@@ -202,6 +227,18 @@ export default function DestinasiPage() {
                         <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#faf8f3] text-[#52635c] border border-[#e5e0d5]">
                           {item.category}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => togglePinDest(item.id)}
+                          className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border cursor-pointer ${
+                            pinnedDestIds.includes(item.id)
+                              ? "bg-amber-500 text-white border-amber-500"
+                              : "bg-[#faf8f3] text-[#52635c] border-[#e5e0d5]"
+                          }`}
+                        >
+                          <Pin className="w-3 h-3" />
+                          {pinnedDestIds.includes(item.id) ? "Di-Pin" : "Pin"}
+                        </button>
                       </div>
                       <span className="font-arabic text-base text-[#0b4f3a] shrink-0">
                         {item.arabicName}

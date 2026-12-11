@@ -213,3 +213,103 @@ export const HAJJ_TIMELINE_DAYS = [
     ],
   },
 ];
+
+export interface AskarRuleItem {
+  id: string;
+  title: string;
+  severity: "larangan" | "perhatian";
+  detail: string;
+}
+
+export const ASKAR_SECURITY_RULES: AskarRuleItem[] = [
+  {
+    id: "askar-tripod",
+    title: "Dilarang Membawa Tripod, Tongsis, & Kamera Profesional",
+    severity: "larangan",
+    detail:
+      "Petugas keamanan (Askar) di Masjidil Haram dan Masjid Nabawi melarang keras tripod, tongkat selfie, gimbal besar, dan kamera DSLR/mirrorless tanpa izin resmi media — barang bisa disita di pintu masuk.",
+  },
+  {
+    id: "askar-banner",
+    title: "Dilarang Membentangkan Spanduk, Bendera, atau Poster",
+    severity: "larangan",
+    detail:
+      "Dilarang keras membentangkan spanduk biro travel, bendera negara/organisasi, foto tokoh, atau yel-yel berkelompok di pelataran maupun dalam masjid. Pelanggaran dapat menyebabkan pemeriksaan keamanan serius.",
+  },
+  {
+    id: "askar-tas-besar",
+    title: "Tas Ransel Besar Tidak Boleh Masuk Mataf & Raudhah",
+    severity: "larangan",
+    detail:
+      "Gunakan tas selempang kecil atau kantong sandal serut yang ringkas. Tas besar, koper, atau makanan berbau menyengat akan ditolak masuk oleh Askar di gerbang pemeriksaan.",
+  },
+  {
+    id: "askar-foto-orang",
+    title: "Hormati Privasi — Jangan Merekam Jamaah Lain / Askar",
+    severity: "perhatian",
+    detail:
+      "Di Arab Saudi, memotret petugas keamanan (Askar) atau wajah jamaah lain (khususnya wanita) tanpa izin melanggar aturan privasi. Saat di depan Ka'bah atau Makam Nabi ﷺ, fokuslah beribadah dan hindari live streaming berlebihan.",
+  },
+  {
+    id: "askar-jalur",
+    title: "Jangan Sholat / Duduk di Jalur Lalu Lalang & Eskalator",
+    severity: "perhatian",
+    detail:
+      "Ikuti arahan barikade dan teriakan 'Yalla Hajj / Tariq' (jalan terus) dari Askar. Berhenti mendadak di koridor utama atau tangga eskalator membahayakan keselamatan jamaah lansia.",
+  },
+  {
+    id: "askar-barang",
+    title: "Jangan Pernah Memungut Barang Jatuh Tanpa Lapor Askar",
+    severity: "perhatian",
+    detail:
+      "Barang temuan (luqathah) di Tanah Haram hukumnya tidak boleh dimiliki pribadi. Jika melihat tas/dompet/HP tertinggal, segera serahkan ke pos petugas Askar atau bagian Lost & Found masjid.",
+  },
+];
+
+export const FRIDAY_SUNNAH_HARAMAIN = [
+  {
+    id: "fri-early",
+    label:
+      "Berangkat 1,5 – 2 jam sebelum adzan Dzuhur (gerbang utama Haram/Nabawi sering ditutup lebih awal saat penuh).",
+  },
+  {
+    id: "fri-ghusl",
+    label:
+      "Mandi sunnah Jumat, memotong kuku, memakai pakaian terbaik yang bersih, dan wewangian (khusus laki-laki & bila tidak sedang Ihram).",
+  },
+  {
+    id: "fri-kahfi",
+    label: "Membaca Surah Al-Kahfi (boleh dicicil sejak malam Jumat atau sambil menunggu khutbah di masjid).",
+  },
+  {
+    id: "fri-shalawat",
+    label:
+      "Memperbanyak shalawat kepada Nabi Muhammad ﷺ dan berdoa di waktu mustajab (terutama ba'da Ashar menjelang Maghrib).",
+  },
+  {
+    id: "fri-khutbah",
+    label:
+      "Mendengarkan khutbah Jumat dengan tenang & tidak mengobrol / bermain HP saat khatib sudah naik mimbar.",
+  },
+  {
+    id: "fri-water",
+    label:
+      "Bawa botol air Zamzam, payung/topi, serta sajadah lipat jika mendapat shaf di pelataran luar yang terik.",
+  },
+];
+
+export const SUNNAH_FASTING_ARAFAT = {
+  tarwiyah: {
+    title: "Puasa Sunnah Tarwiyah (8 Dzulhijjah)",
+    who: "Dianjurkan bagi kaum muslimin yang tidak sedang berhaji (dan boleh bagi jamaah umroh/non-haji di tanah air).",
+    note: "Menjadi pembuka rangkaian amal shalih 10 hari pertama bulan Dzulhijjah yang sangat dicintai Allah SWT.",
+  },
+  arafah: {
+    title: "Puasa Sunnah Arafah (9 Dzulhijjah)",
+    who: "Sangat dianjurkan bagi yang TIDAK sedang Wukuf di Arafah (keutamaan: menghapus dosa 1 tahun lalu & 1 tahun yang akan datang).",
+    pilgrimRule:
+      "KHUSUS JAMAAH HAJI YANG SEDANG WUKUF DI ARAFAH: Disunnahkan TIDAK berpuasa (sebagaimana contoh Nabi ﷺ yang minum susu di Arafah) agar fisik kuat untuk berdoa dan berdzikir sepanjang hari.",
+  },
+  dateDifference:
+    "Catatan Perbedaan Tanggal Saudi vs Indonesia: Terkadang penetapan 9 Dzulhijjah di Arab Saudi lebih cepat 1 hari dibanding di Indonesia. Jamaah yang berada di Arab Saudi mengikuti ketetapan hari Wukuf Arab Saudi; sementara keluarga di Indonesia mengikuti ketetapan 9 Dzulhijjah di wilayah Indonesia (sesuai keputusan pemerintah/ulama setempat).",
+};

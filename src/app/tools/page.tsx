@@ -13,11 +13,13 @@ import {
   Flashlight,
   LocateFixed,
   Maximize2,
+  MessageCircle,
   PhoneCall,
   Plus,
   RotateCcw,
   ThermometerSun,
   Trash2,
+  Users,
   VolumeX,
   Wallet,
   Wind,
@@ -43,13 +45,31 @@ interface IdCardData {
 
 interface SavedSpot {
   id: string;
-  kind: "Pintu Masjid" | "Rak Sandal" | "Parkir Bus" | "Kamar / Hotel";
+  kind:
+    | "Pintu Masjid"
+    | "Rak Sandal"
+    | "Parkir Bus"
+    | "Kamar / Hotel"
+    | "Koper Rombongan";
   label: string;
   note: string;
   lat: number | null;
   lng: number | null;
   photoDataUrl: string | null;
   savedAt: string;
+}
+
+interface GroupContact {
+  id: string;
+  role:
+    | "Teman Sekamar"
+    | "Ketua Regu"
+    | "Dokter Kloter"
+    | "Resepsionis Hotel"
+    | "Keluarga";
+  name: string;
+  phone: string;
+  note?: string;
 }
 
 interface WeatherData {
@@ -150,9 +170,15 @@ function ToolsContent() {
   const [waterReminderMins, setWaterReminderMins] = useState<number>(0);
   const [waterBanner, setWaterBanner] = useState<string>("");
 
-  // ID Card state
+  // ID Card & Offline Group Contacts state
   const [idCard, setIdCard] = useState<IdCardData>(DEFAULT_ID_CARD);
   const [showCardFullscreen, setShowCardFullscreen] = useState(false);
+  const [groupContacts, setGroupContacts] = useState<GroupContact[]>([]);
+  const [contactRole, setContactRole] =
+    useState<GroupContact["role"]>("Teman Sekamar");
+  const [contactName, setContactName] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [contactNote, setContactNote] = useState("");
 
   // Currency converter state
   const [rate, setRate] = useState<number>(4300);
@@ -179,6 +205,8 @@ function ToolsContent() {
       if (savedCustom) setCustomItems(JSON.parse(savedCustom));
       const savedSpots = localStorage.getItem("manasik_saved_spots_v1");
       if (savedSpots) setSpots(JSON.parse(savedSpots));
+      const savedContacts = localStorage.getItem("manasik_group_contacts_v1");
+      if (savedContacts) setGroupContacts(JSON.parse(savedContacts));
       const savedWater = localStorage.getItem("manasik_water_today");
       if (savedWater) {
         const parsed = JSON.parse(savedWater) as { date: string; cups: number };
@@ -312,6 +340,31 @@ function ToolsContent() {
     }
   };
 
+  const saveGroupContacts = (next: GroupContact[]) => {
+    setGroupContacts(next);
+    try {
+      localStorage.setItem("manasik_group_contacts_v1", JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const addGroupContact = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contactName.trim() || !contactPhone.trim()) return;
+    const item: GroupContact = {
+      id: `ct-${Date.now()}`,
+      role: contactRole,
+      name: contactName.trim(),
+      phone: contactPhone.trim(),
+      note: contactNote.trim() || undefined,
+    };
+    saveGroupContacts([item, ...groupContacts]);
+    setContactName("");
+    setContactPhone("");
+    setContactNote("");
+  };
+
   const updateIdCard = <K extends keyof IdCardData>(
     key: K,
     value: IdCardData[K]
@@ -425,10 +478,10 @@ function ToolsContent() {
       {/* 6 Scrollable Responsive Tool Tabs */}
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar bg-white p-1.5 rounded-2xl border border-[#e5e0d5]">
         {[
-          { id: "pintu", label: "Ingat Pintu/Bus", icon: DoorOpen },
+          { id: "pintu", label: "Pintu / Koper", icon: DoorOpen },
           { id: "suar", label: "Suar Malam & Masjid", icon: Flashlight },
           { id: "cuaca", label: "Cuaca & Minum", icon: ThermometerSun },
-          { id: "idcard", label: "Kartu ID & QR", icon: CreditCard },
+          { id: "idcard", label: "ID, QR & Kontak", icon: CreditCard },
           { id: "kurs", label: "Kurs Riyal", icon: Wallet },
           { id: "checklist", label: "Checklist", icon: CheckSquare },
         ].map((item) => {
@@ -471,28 +524,29 @@ function ToolsContent() {
             <div>
               <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
                 <DoorOpen className="w-5 h-5 text-[#0b4f3a]" />
-                Catat Pintu Masuk / Sandal / Bus
+                Catat Pintu, Bus &amp; Foto Koper Rombongan
               </h2>
               <p className="text-xs text-[#52635c] mt-0.5">
-                Simpan sebelum masuk masjid atau turun dari bus agar tidak lupa
-                saat keluar.
+                Simpan nomor pintu masjid, parkir bus, atau foto ciri &amp; pita
+                koper agar tidak tertukar di bandara/hotel.
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {(
                 [
                   "Pintu Masjid",
                   "Rak Sandal",
                   "Parkir Bus",
                   "Kamar / Hotel",
+                  "Koper Rombongan",
                 ] as SavedSpot["kind"][]
               ).map((k) => (
                 <button
                   key={k}
                   type="button"
                   onClick={() => setSpotKind(k)}
-                  className={`py-2 px-3 rounded-xl text-xs font-bold border cursor-pointer ${
+                  className={`py-2 px-2.5 rounded-xl text-xs font-bold border cursor-pointer ${
                     spotKind === k
                       ? "bg-[#0b4f3a] text-white border-[#0b4f3a]"
                       : "bg-[#faf8f3] text-[#17231e] border-[#e5e0d5]"
@@ -508,7 +562,11 @@ function ToolsContent() {
               required
               value={spotLabel}
               onChange={(e) => setSpotLabel(e.target.value)}
-              placeholder="Contoh: Pintu King Fahd 79 / Bus No. 04 / Rak Sandal 12B"
+              placeholder={
+                spotKind === "Koper Rombongan"
+                  ? "Contoh: Koper Biru Pita Merah / Tag Bagasi #14"
+                  : "Contoh: Pintu King Fahd 79 / Bus No. 04 / Rak Sandal 12B"
+              }
               className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-sm"
             />
 
@@ -516,7 +574,11 @@ function ToolsContent() {
               type="text"
               value={spotNote}
               onChange={(e) => setSpotNote(e.target.value)}
-              placeholder="Patokan tambahan (mis. dekat menara jam / tiang hijau)"
+              placeholder={
+                spotKind === "Koper Rombongan"
+                  ? "Ciri tambahan (mis. stiker bendera RI, gembok kuning, 24 inch)"
+                  : "Patokan tambahan (mis. dekat menara jam / tiang hijau)"
+              }
               className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-sm"
             />
 
@@ -532,7 +594,13 @@ function ToolsContent() {
 
               <label className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#f6ecd2] text-[#7a5811] text-xs font-bold cursor-pointer">
                 <Camera className="w-4 h-4" />
-                <span>{spotPhoto ? "Foto Siap ✓" : "Foto Papan"}</span>
+                <span>
+                  {spotPhoto
+                    ? "Foto Siap ✓"
+                    : spotKind === "Koper Rombongan"
+                      ? "Foto Koper/Tag"
+                      : "Foto Papan"}
+                </span>
                 <input
                   type="file"
                   accept="image/*"
@@ -1096,6 +1164,140 @@ function ToolsContent() {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Buku Kontak Darurat Rombongan Offline */}
+          <div className="lg:col-span-12 bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-4">
+            <div>
+              <h3 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                <Users className="w-5 h-5 text-[#0b4f3a]" />
+                Buku Kontak Darurat Rombongan (Tersimpan Offline)
+              </h3>
+              <p className="text-xs text-[#52635c] mt-0.5">
+                Simpan nomor teman sekamar, ketua regu, dokter kloter, atau
+                resepsionis hotel agar langsung bisa ditelepon / WA 1 ketuk
+                tanpa mencari di chat.
+              </p>
+            </div>
+
+            <form
+              onSubmit={addGroupContact}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5"
+            >
+              <select
+                value={contactRole}
+                onChange={(e) =>
+                  setContactRole(e.target.value as GroupContact["role"])
+                }
+                className="px-3 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs font-bold"
+              >
+                <option value="Teman Sekamar">Teman Sekamar</option>
+                <option value="Ketua Regu">Ketua Regu / Karu</option>
+                <option value="Dokter Kloter">Dokter / Medis Kloter</option>
+                <option value="Resepsionis Hotel">Resepsionis Hotel</option>
+                <option value="Keluarga">Keluarga</option>
+              </select>
+              <input
+                type="text"
+                required
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+                placeholder="Nama (mis. Bpk. Hendra)"
+                className="px-3 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs"
+              />
+              <input
+                type="tel"
+                required
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value)}
+                placeholder="No. HP / WA (+62 / +966)"
+                className="px-3 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs"
+              />
+              <input
+                type="text"
+                value={contactNote}
+                onChange={(e) => setContactNote(e.target.value)}
+                placeholder="Catatan (mis. Kamar 804)"
+                className="px-3 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs"
+              />
+              <button
+                type="submit"
+                className="py-2.5 px-4 rounded-xl bg-[#0b4f3a] hover:bg-[#0f6b4e] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Simpan Kontak
+              </button>
+            </form>
+
+            {groupContacts.length === 0 ? (
+              <p className="text-xs text-[#52635c] bg-[#faf8f3] rounded-xl border border-[#f0ece3] p-4 text-center">
+                Belum ada kontak rombongan tersimpan. Tambahkan minimal nomor
+                Teman Sekamar, Ketua Regu, dan Dokter Kloter.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {groupContacts.map((ct) => {
+                  const waNum = ct.phone.replace(/[^0-9]/g, "");
+                  return (
+                    <div
+                      key={ct.id}
+                      className="rounded-xl border border-[#e5e0d5] bg-[#faf8f3] p-3.5 space-y-2.5 flex flex-col justify-between"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-[#0b4f3a] border border-emerald-200">
+                            {ct.role}
+                          </span>
+                          <p className="font-bold text-sm text-[#17231e] mt-1">
+                            {ct.name}
+                          </p>
+                          <p className="text-xs font-mono text-[#52635c]">
+                            {ct.phone}
+                          </p>
+                          {ct.note ? (
+                            <p className="text-[11px] text-[#8a6518]">
+                              {ct.note}
+                            </p>
+                          ) : null}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            saveGroupContacts(
+                              groupContacts.filter((x) => x.id !== ct.id)
+                            )
+                          }
+                          aria-label="Hapus kontak"
+                          className="p-1 text-[#52635c] hover:text-red-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="flex gap-2">
+                        <a
+                          href={`tel:${ct.phone}`}
+                          className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2.5 rounded-lg bg-[#0b4f3a] text-white text-xs font-bold"
+                        >
+                          <PhoneCall className="w-3.5 h-3.5" />
+                          Telepon
+                        </a>
+                        {waNum ? (
+                          <a
+                            href={`https://wa.me/${waNum}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            WhatsApp
+                          </a>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       ) : null}

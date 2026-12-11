@@ -20,29 +20,44 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function createPinIcon(kind: "sos" | "normal" | "found" | "meeting", label: string) {
+function createPinIcon(
+  kind: "sos" | "assistance" | "normal" | "found" | "meeting",
+  label: string
+) {
   const color =
     kind === "sos"
       ? "#dc2626"
-      : kind === "meeting"
-        ? "#1d4ed8"
-        : kind === "found"
-          ? "#d97706"
-          : "#0b4f3a";
+      : kind === "assistance"
+        ? "#ea580c"
+        : kind === "meeting"
+          ? "#1d4ed8"
+          : kind === "found"
+            ? "#d97706"
+            : "#0b4f3a";
 
   const pulse =
-    kind === "sos"
-      ? `<span style="position:absolute;inset:-6px;border-radius:9999px;background:rgba(220,38,38,0.35);animation:sos-pulse 1.6s infinite;"></span>`
+    kind === "sos" || kind === "assistance"
+      ? `<span style="position:absolute;inset:-6px;border-radius:9999px;background:${
+          kind === "sos" ? "rgba(220,38,38,0.35)" : "rgba(234,88,12,0.35)"
+        };animation:sos-pulse 1.6s infinite;"></span>`
       : "";
 
   const shortTag = escapeHtml(label.slice(0, 14));
+  const prefix =
+    kind === "sos"
+      ? "SOS • "
+      : kind === "assistance"
+        ? "BANTU • "
+        : kind === "meeting"
+          ? "★ "
+          : "";
 
   return L.divIcon({
     className: "manasik-map-pin",
     html: `
       <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-85%);">
         <div style="background:${color};color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:9999px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.28);border:2px solid #fff;margin-bottom:4px;">
-          ${kind === "sos" ? "SOS • " : kind === "meeting" ? "★ " : ""}${shortTag}
+          ${prefix}${shortTag}
         </div>
         <div style="position:relative;width:16px;height:16px;">
           ${pulse}
@@ -126,7 +141,11 @@ export default function AdminTrackingMap({
       const statusBadge =
         p.status === "sos"
           ? `<span style="background:#fee2e2;color:#b91c1c;font-weight:700;padding:2px 6px;border-radius:6px;font-size:11px;">SOS / TERSESAT</span>`
-          : `<span style="background:#d1fae5;color:#065f46;font-weight:700;padding:2px 6px;border-radius:6px;font-size:11px;">${p.status === "found" ? "DITEMUKAN" : "AMAN"}</span>`;
+          : p.status === "assistance"
+            ? `<span style="background:#ffedd5;color:#c2410c;font-weight:700;padding:2px 6px;border-radius:6px;font-size:11px;">BUTUH KURSI RODA</span>`
+            : `<span style="background:#d1fae5;color:#065f46;font-weight:700;padding:2px 6px;border-radius:6px;font-size:11px;">${
+                p.status === "found" ? "DITEMUKAN" : "AMAN"
+              }</span>`;
 
       marker.bindPopup(`
         <div style="min-width:230px;font-family:sans-serif;line-height:1.45;">
@@ -151,6 +170,21 @@ export default function AdminTrackingMap({
       if (selectedPilgrimId === p.id) {
         map.flyTo([p.lat, p.lng], 18, { duration: 0.8 });
         marker.openPopup();
+      }
+
+      // Draw dashed GPS breadcrumb trail for SOS/assistance or selected pilgrim
+      if (
+        p.trail &&
+        p.trail.length >= 2 &&
+        (selectedPilgrimId === p.id || p.status === "sos" || p.status === "assistance")
+      ) {
+        const latlngs = p.trail.map((pt) => [pt.lat, pt.lng] as L.LatLngExpression);
+        L.polyline(latlngs, {
+          color: p.status === "sos" ? "#dc2626" : p.status === "assistance" ? "#ea580c" : "#0b4f3a",
+          weight: 4,
+          opacity: 0.8,
+          dashArray: "7 7",
+        }).addTo(group);
       }
     }
 

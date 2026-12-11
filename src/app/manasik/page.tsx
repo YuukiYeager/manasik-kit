@@ -4,15 +4,17 @@ import React, { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
-  Bookmark,
   BookOpen,
   CheckCircle2,
   ExternalLink,
   MapPin,
+  Pin,
+  Repeat,
   RotateCcw,
   RotateCw,
   Scale,
   Search,
+  Square,
   Volume2,
 } from "lucide-react";
 import {
@@ -25,21 +27,6 @@ import {
 } from "@/data/manasik";
 import { playSpeech, stopSpeech } from "@/lib/audio";
 import HubSubNav from "@/components/HubSubNav";
-
-let activeManasikText = "";
-function speakArabic(text: string) {
-  if (activeManasikText === text) {
-    stopSpeech();
-    activeManasikText = "";
-    return;
-  }
-  activeManasikText = text;
-  void playSpeech(text, "ar", {
-    onEnd: () => {
-      if (activeManasikText === text) activeManasikText = "";
-    },
-  });
-}
 
 function ManasikContent() {
   const searchParams = useSearchParams();
@@ -62,9 +49,28 @@ function ManasikContent() {
   const [count, setCount] = useState<number>(0);
   const lastTapRef = useRef<number>(0);
 
-  // Doa state
+  // Doa & Audio Hafalan state
   const [doaSearch, setDoaSearch] = useState("");
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [audioRate, setAudioRate] = useState<1 | 0.75>(1);
+  const [audioLoop, setAudioLoop] = useState<boolean>(false);
+  const [playingText, setPlayingText] = useState<string>("");
+
+  const speakArabic = (text: string) => {
+    if (playingText === text) {
+      stopSpeech();
+      setPlayingText("");
+      return;
+    }
+    setPlayingText(text);
+    void playSpeech(text, "ar", {
+      rate: audioRate,
+      loop: audioLoop,
+      onEnd: () => {
+        setPlayingText((curr) => (curr === text ? "" : curr));
+      },
+    });
+  };
 
   useEffect(() => {
     try {
@@ -490,6 +496,64 @@ function ManasikContent() {
       {/* TAB 3: DOA & DZIKIR */}
       {tab === "doa" ? (
         <div className="space-y-4">
+          {/* Audio Hafalan Controls */}
+          <div className="bg-white rounded-2xl border border-[#e5e0d5] p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-[#52635c]">
+                Mode Hafalan Audio:
+              </span>
+              <div className="inline-flex rounded-xl bg-[#faf8f3] border border-[#e5e0d5] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setAudioRate(1)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                    audioRate === 1
+                      ? "bg-[#0b4f3a] text-white"
+                      : "text-[#52635c]"
+                  }`}
+                >
+                  Normal 1x
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAudioRate(0.75)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                    audioRate === 0.75
+                      ? "bg-[#0b4f3a] text-white"
+                      : "text-[#52635c]"
+                  }`}
+                >
+                  Pelan 0.75x
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAudioLoop((v) => !v)}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                  audioLoop
+                    ? "bg-[#f6ecd2] text-[#7a5811] border-[#c89b3c]"
+                    : "bg-[#faf8f3] text-[#52635c] border-[#e5e0d5]"
+                }`}
+              >
+                <Repeat className="w-3.5 h-3.5" />
+                {audioLoop ? "Ulangi Aktif" : "Ulangi (Loop)"}
+              </button>
+            </div>
+            {playingText ? (
+              <button
+                type="button"
+                onClick={() => {
+                  stopSpeech();
+                  setPlayingText("");
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-bold cursor-pointer"
+              >
+                <Square className="w-3.5 h-3.5 fill-current" />
+                Stop Audio
+              </button>
+            ) : null}
+          </div>
+
           <div className="relative">
             <Search className="w-4 h-4 text-[#52635c] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -504,16 +568,28 @@ function ManasikContent() {
           <div className="space-y-4">
             {filteredDoa.map((doa) => {
               const isFav = favorites.includes(doa.id);
+              const isPlaying = playingText === doa.arabic;
               return (
                 <div
                   key={doa.id}
-                  className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-3"
+                  className={`rounded-2xl border p-5 space-y-3 ${
+                    isFav
+                      ? "bg-[#faf8f3] border-[#c89b3c]"
+                      : "bg-white border-[#e5e0d5]"
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h3 className="font-bold text-base text-[#17231e]">
-                        {doa.title}
-                      </h3>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-bold text-base text-[#17231e]">
+                          {doa.title}
+                        </h3>
+                        {isFav ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#f6ecd2] text-[#7a5811]">
+                            📌 Di-Pin
+                          </span>
+                        ) : null}
+                      </div>
                       <p className="text-xs text-[#8a6518] font-medium">
                         {doa.occasion}
                       </p>
@@ -523,21 +599,33 @@ function ManasikContent() {
                         type="button"
                         onClick={() => speakArabic(doa.arabic)}
                         aria-label={`Putar audio ${doa.title}`}
-                        className="p-2 rounded-xl bg-emerald-50 text-[#0b4f3a] hover:bg-emerald-100 cursor-pointer"
+                        className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                          isPlaying
+                            ? "bg-red-600 text-white"
+                            : "bg-emerald-50 text-[#0b4f3a] hover:bg-emerald-100"
+                        }`}
                       >
-                        <Volume2 className="w-4 h-4" />
+                        {isPlaying ? (
+                          <Square className="w-3.5 h-3.5 fill-current" />
+                        ) : (
+                          <Volume2 className="w-4 h-4" />
+                        )}
+                        <span className="hidden sm:inline">
+                          {isPlaying ? "Stop" : "Dengar"}
+                        </span>
                       </button>
                       <button
                         type="button"
                         onClick={() => toggleFavorite(doa.id)}
-                        aria-label={`Simpan favorit ${doa.title}`}
+                        aria-label={`Sematkan doa ${doa.title}`}
+                        title={isFav ? "Lepas Pin" : "Pin ke Atas"}
                         className={`p-2 rounded-xl border cursor-pointer ${
                           isFav
                             ? "bg-[#f6ecd2] text-[#8a6518] border-[#c89b3c]"
                             : "bg-[#faf8f3] text-[#52635c] border-[#e5e0d5]"
                         }`}
                       >
-                        <Bookmark className="w-4 h-4" />
+                        <Pin className="w-4 h-4" />
                       </button>
                     </div>
                   </div>

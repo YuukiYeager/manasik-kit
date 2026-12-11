@@ -60,7 +60,8 @@ export function stopSpeech(): void {
 function playSingleChunkViaApi(
   chunk: string,
   lang: "ar" | "id",
-  token: number
+  token: number,
+  rate: number
 ): Promise<boolean> {
   return new Promise((resolve) => {
     if (token !== playbackToken) {
@@ -69,6 +70,7 @@ function playSingleChunkViaApi(
     }
     const url = `/api/tts?lang=${lang}&text=${encodeURIComponent(chunk)}`;
     const audio = new Audio(url);
+    audio.playbackRate = Math.max(0.5, Math.min(1.5, rate));
     activeAudio = audio;
 
     audio.onended = () => {
@@ -90,6 +92,7 @@ function playSingleChunkViaApi(
 function fallbackBrowserSpeech(
   text: string,
   lang: "ar" | "id",
+  rate: number,
   onDone?: () => void
 ) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -101,7 +104,7 @@ function fallbackBrowserSpeech(
     const utter = new SpeechSynthesisUtterance(text);
     const targetPrefix = lang === "ar" ? "ar" : "id";
     utter.lang = lang === "ar" ? "ar-SA" : "id-ID";
-    utter.rate = lang === "ar" ? 0.85 : 0.96;
+    utter.rate = Math.max(0.5, Math.min(1.5, rate * (lang === "ar" ? 0.9 : 1)));
 
     const voices = window.speechSynthesis.getVoices();
     const matched = voices.find((v) =>
@@ -120,7 +123,9 @@ function fallbackBrowserSpeech(
 export async function playSpeech(
   text: string,
   lang: "ar" | "id" = "ar",
-  callbacks?: {
+  options?: {
+    rate?: number;
+    loop?: boolean;
     onStart?: () => void;
     onEnd?: () => void;
   }
@@ -129,29 +134,37 @@ export async function playSpeech(
   const myToken = playbackToken;
   const chunks = splitIntoChunks(text, 165);
   if (chunks.length === 0) {
-    callbacks?.onEnd?.();
+    options?.onEnd?.();
     return;
   }
 
-  callbacks?.onStart?.();
+  const rate = options?.rate ?? 1;
+  const loop = Boolean(options?.loop);
+  options?.onStart?.();
 
-  // Try reliable server MP3 audio first (works on every device even without OS Arabic voice packs!)
   let usedServerAudio = false;
-  for (const chunk of chunks) {
-    if (myToken !== playbackToken) return;
-    const ok = await playSingleChunkViaApi(chunk, lang, myToken);
-    if (ok) {
-      usedServerAudio = true;
-    } else {
-      if (!usedServerAudio && myToken === playbackToken) {
-        fallbackBrowserSpeech(text, lang, callbacks?.onEnd);
+  let loopsDone = 0;
+  const maxLoops = loop ? 10 : 1;
+
+  while (loopsDone < maxLoops && myToken === playbackToken) {
+    for (const chunk of chunks) {
+      if (myToken !== playbackToken) return;
+      const ok = await playSingleChunkViaApi(chunk, lang, myToken, rate);
+      if (ok) {
+        usedServerAudio = true;
+      } else {
+        if (!usedServerAudio && myToken === playbackToken) {
+          fallbackBrowserSpeech(text, lang, rate, options?.onEnd);
+          return;
+        }
+        if (myToken === playbackToken) options?.onEnd?.();
         return;
       }
-      break;
     }
+    loopsDone++;
   }
 
   if (myToken === playbackToken) {
-    callbacks?.onEnd?.();
+    options?.onEnd?.();
   }
 }

@@ -1,4 +1,10 @@
-export type PilgrimStatus = "normal" | "sos" | "found";
+export type PilgrimStatus = "normal" | "sos" | "assistance" | "found";
+
+export interface TrailPoint {
+  lat: number;
+  lng: number;
+  at: string;
+}
 
 export type FloorDetectionSource = "manual" | "altitude" | "unknown";
 
@@ -25,6 +31,7 @@ export interface PilgrimLocation {
   batteryLevel?: number | null;
   status: PilgrimStatus;
   sosTriggeredAt?: string | null;
+  trail?: TrailPoint[];
   updatedAt: string;
   isDemo?: boolean;
 }

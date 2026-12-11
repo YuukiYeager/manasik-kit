@@ -1,24 +1,30 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
+  AlertTriangle,
   BookMarked,
   CalendarDays,
   CheckCircle2,
   Compass,
   HelpCircle,
   Heart,
+  MoonStar,
   RotateCcw,
   Search,
+  ShieldAlert,
   Sparkles,
   Target,
 } from "lucide-react";
 import {
+  ASKAR_SECURITY_RULES,
   FIQIH_FAQ,
+  FRIDAY_SUNNAH_HARAMAIN,
   HAJJ_GLOSSARY,
   HAJJ_TIMELINE_DAYS,
   MUSLIMAH_HAID_SCENARIOS,
+  SUNNAH_FASTING_ARAFAT,
 } from "@/data/fiqih";
 import HubSubNav from "@/components/HubSubNav";
 
@@ -118,15 +124,42 @@ function PanduanContent() {
   const initialTab = searchParams.get("tab");
 
   const [tab, setTab] = useState<
-    "denah" | "faq" | "muslimah" | "glosarium" | "jumrah"
+    "denah" | "faq" | "muslimah" | "glosarium" | "jumrah" | "aturan"
   >(
     initialTab === "faq" ||
       initialTab === "muslimah" ||
       initialTab === "glosarium" ||
-      initialTab === "jumrah"
+      initialTab === "jumrah" ||
+      initialTab === "aturan"
       ? initialTab
       : "denah"
   );
+
+  // Friday Sunnah checklist state
+  const [fridayChecks, setFridayChecks] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const savedFri = localStorage.getItem("manasik_friday_sunnah_v1");
+      if (savedFri) setFridayChecks(JSON.parse(savedFri));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleFridayCheck = (id: string) => {
+    setFridayChecks((prev) => {
+      const next = prev.includes(id)
+        ? prev.filter((x) => x !== id)
+        : [...prev, id];
+      try {
+        localStorage.setItem("manasik_friday_sunnah_v1", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   // Denah state
   const [mosqueMap, setMosqueMap] = useState<"haram" | "nabawi">("haram");
@@ -212,6 +245,7 @@ function PanduanContent() {
           { id: "muslimah", label: "Khusus Muslimah", icon: Heart },
           { id: "glosarium", label: "Kamus Istilah", icon: BookMarked },
           { id: "jumrah", label: "Timeline & Jumrah", icon: Target },
+          { id: "aturan", label: "Aturan & Sunnah", icon: ShieldAlert },
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -226,6 +260,7 @@ function PanduanContent() {
                     | "muslimah"
                     | "glosarium"
                     | "jumrah"
+                    | "aturan"
                 )
               }
               className={`px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
@@ -940,6 +975,147 @@ function PanduanContent() {
                   </ul>
                 </div>
               ))}
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {/* TAB 6: ATURAN KEAMANAN ASKAR, SUNNAH JUMAT & PUASA TARWIYAH/ARAFAH */}
+      {tab === "aturan" ? (
+        <div className="space-y-6">
+          {/* Aturan Askar & Larangan Masjid */}
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#17231e] flex items-center gap-2">
+                <ShieldAlert className="w-5 h-5 text-red-600" />
+                Aturan Keamanan Askar &amp; Larangan di Masjidil Haram / Nabawi
+              </h2>
+              <p className="text-xs sm:text-sm text-[#52635c]">
+                Pahami agar barang tidak disita petugas dan ibadah berjalan
+                aman tanpa kendala keamanan di Arab Saudi.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {ASKAR_SECURITY_RULES.map((rule) => (
+                <div
+                  key={rule.id}
+                  className={`rounded-2xl border p-4 space-y-1.5 ${
+                    rule.severity === "larangan"
+                      ? "bg-red-50/70 border-red-200"
+                      : "bg-amber-50/70 border-amber-200"
+                  }`}
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle
+                      className={`w-4 h-4 shrink-0 mt-0.5 ${
+                        rule.severity === "larangan"
+                          ? "text-red-600"
+                          : "text-amber-700"
+                      }`}
+                    />
+                    <h3 className="font-bold text-sm text-[#17231e]">
+                      {rule.title}
+                    </h3>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#52635c] leading-relaxed pl-6">
+                    {rule.detail}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Ceklis Sunnah Hari Jumat di Haramain */}
+          <section className="bg-white rounded-3xl border border-[#e5e0d5] p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-bold text-[#17231e] flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-[#c89b3c]" />
+                  Ceklis Sunnah Hari Jumat di Haramain
+                </h2>
+                <p className="text-xs text-[#52635c]">
+                  Selesai: <strong>{fridayChecks.length}</strong> /{" "}
+                  {FRIDAY_SUNNAH_HARAMAIN.length} amalan
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setFridayChecks([]);
+                  try {
+                    localStorage.setItem("manasik_friday_sunnah_v1", "[]");
+                  } catch {}
+                }}
+                className="text-xs font-bold text-[#0b4f3a] underline cursor-pointer"
+              >
+                Reset Ceklis
+              </button>
+            </div>
+            <div className="space-y-2">
+              {FRIDAY_SUNNAH_HARAMAIN.map((item) => {
+                const checked = fridayChecks.includes(item.id);
+                return (
+                  <label
+                    key={item.id}
+                    className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer ${
+                      checked
+                        ? "bg-emerald-50 border-emerald-300"
+                        : "bg-[#faf8f3] border-[#e5e0d5]"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleFridayCheck(item.id)}
+                      className="w-5 h-5 mt-0.5 accent-[#0b4f3a] shrink-0"
+                    />
+                    <span
+                      className={`text-xs sm:text-sm font-medium ${
+                        checked
+                          ? "line-through text-[#52635c]"
+                          : "text-[#17231e]"
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Panduan Puasa Sunnah Tarwiyah & Arafah */}
+          <section className="bg-white rounded-3xl border border-[#e5e0d5] p-5 sm:p-6 space-y-4">
+            <h2 className="text-lg font-bold text-[#17231e] flex items-center gap-2">
+              <MoonStar className="w-5 h-5 text-[#0b4f3a]" />
+              Panduan Puasa Sunnah Tarwiyah &amp; Arafah
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-[#faf8f3] rounded-2xl border border-[#e5e0d5] p-4 space-y-1.5">
+                <h3 className="font-bold text-sm text-[#0b4f3a]">
+                  {SUNNAH_FASTING_ARAFAT.tarwiyah.title}
+                </h3>
+                <p className="text-xs text-[#17231e]">
+                  {SUNNAH_FASTING_ARAFAT.tarwiyah.who}
+                </p>
+                <p className="text-xs text-[#52635c]">
+                  {SUNNAH_FASTING_ARAFAT.tarwiyah.note}
+                </p>
+              </div>
+              <div className="bg-[#faf8f3] rounded-2xl border border-[#e5e0d5] p-4 space-y-1.5">
+                <h3 className="font-bold text-sm text-[#0b4f3a]">
+                  {SUNNAH_FASTING_ARAFAT.arafah.title}
+                </h3>
+                <p className="text-xs text-[#17231e]">
+                  {SUNNAH_FASTING_ARAFAT.arafah.who}
+                </p>
+                <p className="text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 p-2.5 rounded-xl">
+                  {SUNNAH_FASTING_ARAFAT.arafah.pilgrimRule}
+                </p>
+              </div>
+            </div>
+            <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 text-xs sm:text-sm text-emerald-950 leading-relaxed">
+              {SUNNAH_FASTING_ARAFAT.dateDifference}
             </div>
           </section>
         </div>

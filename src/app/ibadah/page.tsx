@@ -10,8 +10,10 @@ import {
   MessageCircle,
   Plane,
   Plus,
+  Repeat,
   RotateCcw,
   Sparkles,
+  Square,
   Trash2,
   Volume2,
 } from "lucide-react";
@@ -41,21 +43,6 @@ const TARGET_PLACES = [
   "Bukit Shafa / Marwah",
   "Saat Minum Zamzam",
 ];
-
-let activeIbadahText = "";
-function speakArabic(text: string) {
-  if (activeIbadahText === text) {
-    stopSpeech();
-    activeIbadahText = "";
-    return;
-  }
-  activeIbadahText = text;
-  void playSpeech(text, "ar", {
-    onEnd: () => {
-      if (activeIbadahText === text) activeIbadahText = "";
-    },
-  });
-}
 
 function IbadahContent() {
   const searchParams = useSearchParams();
@@ -88,8 +75,27 @@ function IbadahContent() {
   const [tripDays, setTripDays] = useState(9);
   const [completedJuz, setCompletedJuz] = useState<number[]>([]);
 
-  // 5. Kuis Manasik
+  // 5. Kuis Manasik & Audio Hafalan
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [audioRate, setAudioRate] = useState<1 | 0.75>(1);
+  const [audioLoop, setAudioLoop] = useState<boolean>(false);
+  const [playingText, setPlayingText] = useState<string>("");
+
+  const speakArabic = (text: string) => {
+    if (playingText === text) {
+      stopSpeech();
+      setPlayingText("");
+      return;
+    }
+    setPlayingText(text);
+    void playSpeech(text, "ar", {
+      rate: audioRate,
+      loop: audioLoop,
+      onEnd: () => {
+        setPlayingText((curr) => (curr === text ? "" : curr));
+      },
+    });
+  };
 
   useEffect(() => {
     try {
@@ -453,11 +459,65 @@ function IbadahContent() {
           </div>
 
           <section className="space-y-3">
-            <h2 className="text-lg font-bold text-[#17231e]">
-              Dzikir Pagi &amp; Petang Pilihan
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-[#17231e]">
+                Dzikir Pagi &amp; Petang Pilihan
+              </h2>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <div className="inline-flex rounded-xl bg-white border border-[#e5e0d5] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setAudioRate(1)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                      audioRate === 1
+                        ? "bg-[#0b4f3a] text-white"
+                        : "text-[#52635c]"
+                    }`}
+                  >
+                    1x
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAudioRate(0.75)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                      audioRate === 0.75
+                        ? "bg-[#0b4f3a] text-white"
+                        : "text-[#52635c]"
+                    }`}
+                  >
+                    Pelan 0.75x
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAudioLoop((v) => !v)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                    audioLoop
+                      ? "bg-[#f6ecd2] text-[#7a5811] border-[#c89b3c]"
+                      : "bg-white text-[#52635c] border-[#e5e0d5]"
+                  }`}
+                >
+                  <Repeat className="w-3.5 h-3.5" />
+                  {audioLoop ? "Loop Aktif" : "Loop"}
+                </button>
+                {playingText ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopSpeech();
+                      setPlayingText("");
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-bold cursor-pointer"
+                  >
+                    <Square className="w-3 h-3 fill-current" /> Stop
+                  </button>
+                ) : null}
+              </div>
+            </div>
             <div className="space-y-3">
-              {DZIKIR_PAGI_PETANG.map((dz) => (
+              {DZIKIR_PAGI_PETANG.map((dz) => {
+                const isPlaying = playingText === dz.arabic;
+                return (
                 <div
                   key={dz.id}
                   className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-2.5"
@@ -474,9 +534,18 @@ function IbadahContent() {
                     <button
                       type="button"
                       onClick={() => speakArabic(dz.arabic)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-[#0b4f3a] text-xs font-bold cursor-pointer"
+                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                        isPlaying
+                          ? "bg-red-600 text-white"
+                          : "bg-emerald-50 text-[#0b4f3a]"
+                      }`}
                     >
-                      <Volume2 className="w-4 h-4" /> Audio
+                      {isPlaying ? (
+                        <Square className="w-3.5 h-3.5 fill-current" />
+                      ) : (
+                        <Volume2 className="w-4 h-4" />
+                      )}{" "}
+                      {isPlaying ? "Stop" : "Audio"}
                     </button>
                   </div>
                   <p className="font-arabic text-2xl text-right bg-[#faf8f3] p-4 rounded-xl border border-[#f0ece3]">
@@ -489,7 +558,8 @@ function IbadahContent() {
                     {dz.translation}
                   </p>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         </div>

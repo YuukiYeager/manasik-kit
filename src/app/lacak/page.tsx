@@ -303,6 +303,11 @@ function LacakContent() {
             type: "sos",
             message: `SINYAL SOS TERKIRIM (${safeName})! Admin sudah menerima lokasi & lantai Anda (${chosenFloor}). Tetap tenang di tempat ya.`,
           });
+        } else if (targetStatus === "assistance") {
+          setFeedback({
+            type: "sos",
+            message: `PERMINTAAN BANTUAN KURSI RODA / KELELAHAN TERKIRIM (${safeName} — ${chosenFloor}). Pembimbing akan segera menghampiri Anda.`,
+          });
         } else {
           setFeedback({
             type: "success",
@@ -438,23 +443,36 @@ function LacakContent() {
           </span>
         </button>
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button
+            type="button"
+            disabled={sending}
+            onClick={() => void sendLocation("assistance")}
+            className="py-3 px-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+          >
+            <span>♿ Butuh Kursi Roda / Lelah</span>
+          </button>
+
           <button
             type="button"
             disabled={sending}
             onClick={() => void sendLocation("normal")}
-            className="py-3 px-4 rounded-xl bg-[#0b4f3a] hover:bg-[#0f6b4e] text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            className="py-3 px-3 rounded-xl bg-[#0b4f3a] hover:bg-[#0f6b4e] text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
             <Send className="w-4 h-4" />
-            <span>{status === "sos" ? "Saya Sudah Aman" : "Kirim Lokasi Aman"}</span>
+            <span>
+              {status === "sos" || status === "assistance"
+                ? "Saya Sudah Aman"
+                : "Kirim Lokasi Aman"}
+            </span>
           </button>
 
           <a
             href="tel:911"
-            className="py-3 px-4 rounded-xl bg-[#faf8f3] border border-[#e5e0d5] text-[#17231e] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2"
+            className="py-3 px-3 rounded-xl bg-[#faf8f3] border border-[#e5e0d5] text-[#17231e] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5"
           >
             <Phone className="w-4 h-4 text-red-600" />
-            <span>Darurat Saudi 911</span>
+            <span>Darurat 911</span>
           </a>
         </div>
 
