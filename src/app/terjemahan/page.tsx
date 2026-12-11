@@ -152,7 +152,7 @@ function toLatinDigits(input: string): string {
 }
 
 function speakText(text: string, lang: "ar-SA" | "id-ID") {
-  void playSpeech(text, lang === "ar-SA" ? "ar" : "id");
+  void playSpeech(text, lang === "ar-SA" ? "ar" : "id", { style: "chat" });
 }
 
 interface SpeechRecognitionInstance {

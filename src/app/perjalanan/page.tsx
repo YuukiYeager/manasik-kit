@@ -102,7 +102,7 @@ const SAUDI_PHARMACY_GUIDE = [
 ];
 
 function speakArabic(text: string) {
-  void playSpeech(text, "ar");
+  void playSpeech(text, "ar", { style: "chat" });
 }
 
 function convertWibToSaudi(wibHHMM: string): string {
