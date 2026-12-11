@@ -1,0 +1,172 @@
+"use client";
+
+import React, { useEffect, useRef } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import type { MeetingPoint, PilgrimLocation } from "@/types/tracking";
+
+interface AdminTrackingMapProps {
+  pilgrims: PilgrimLocation[];
+  meetingPoint: MeetingPoint | null;
+  selectedPilgrimId: string | null;
+  onSelectPilgrim: (id: string) => void;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function createPinIcon(kind: "sos" | "normal" | "found" | "meeting", label: string) {
+  const color =
+    kind === "sos"
+      ? "#dc2626"
+      : kind === "meeting"
+        ? "#1d4ed8"
+        : kind === "found"
+          ? "#d97706"
+          : "#0b4f3a";
+
+  const pulse =
+    kind === "sos"
+      ? `<span style="position:absolute;inset:-6px;border-radius:9999px;background:rgba(220,38,38,0.35);animation:sos-pulse 1.6s infinite;"></span>`
+      : "";
+
+  const shortTag = escapeHtml(label.slice(0, 14));
+
+  return L.divIcon({
+    className: "manasik-map-pin",
+    html: `
+      <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-85%);">
+        <div style="background:${color};color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:9999px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.28);border:2px solid #fff;margin-bottom:4px;">
+          ${kind === "sos" ? "SOS • " : kind === "meeting" ? "★ " : ""}${shortTag}
+        </div>
+        <div style="position:relative;width:16px;height:16px;">
+          ${pulse}
+          <div style="position:relative;width:16px;height:16px;border-radius:9999px;background:${color};border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);"></div>
+        </div>
+      </div>
+    `,
+    iconSize: [24, 36],
+    iconAnchor: [0, 0],
+  });
+}
+
+export default function AdminTrackingMap({
+  pilgrims,
+  meetingPoint,
+  selectedPilgrimId,
+  onSelectPilgrim,
+}: AdminTrackingMapProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const hasFittedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const map = L.map(containerRef.current, {
+      center: [21.4225, 39.8262], // Masjidil Haram
+      zoom: 16,
+      zoomControl: true,
+    });
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+      maxZoom: 19,
+    }).addTo(map);
+
+    layerGroupRef.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      layerGroupRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const group = layerGroupRef.current;
+    if (!map || !group) return;
+
+    group.clearLayers();
+    const bounds: L.LatLngExpression[] = [];
+
+    if (meetingPoint) {
+      bounds.push([meetingPoint.lat, meetingPoint.lng]);
+      const mpMarker = L.marker([meetingPoint.lat, meetingPoint.lng], {
+        icon: createPinIcon("meeting", "Titik Kumpul"),
+      });
+      mpMarker.bindPopup(`
+        <div style="min-width:210px;font-family:sans-serif;line-height:1.4;">
+          <div style="font-weight:700;color:#1d4ed8;margin-bottom:4px;">★ ${escapeHtml(meetingPoint.title)}</div>
+          <div style="font-size:12px;"><strong>Gedung:</strong> ${escapeHtml(meetingPoint.building)}</div>
+          <div style="font-size:12px;"><strong>Lantai:</strong> ${escapeHtml(meetingPoint.floor)}</div>
+          <div style="font-size:12px;"><strong>Patokan:</strong> ${escapeHtml(meetingPoint.gateOrLandmark)}</div>
+          <div style="font-size:11px;color:#555;margin-top:4px;">${escapeHtml(meetingPoint.description)}</div>
+        </div>
+      `);
+      mpMarker.addTo(group);
+    }
+
+    for (const p of pilgrims) {
+      bounds.push([p.lat, p.lng]);
+      const marker = L.marker([p.lat, p.lng], {
+        icon: createPinIcon(p.status, p.name),
+        zIndexOffset: p.status === "sos" ? 1000 : 100,
+      });
+
+      const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+      const statusBadge =
+        p.status === "sos"
+          ? `<span style="background:#fee2e2;color:#b91c1c;font-weight:700;padding:2px 6px;border-radius:6px;font-size:11px;">SOS / TERSESAT</span>`
+          : `<span style="background:#d1fae5;color:#065f46;font-weight:700;padding:2px 6px;border-radius:6px;font-size:11px;">${p.status === "found" ? "DITEMUKAN" : "AMAN"}</span>`;
+
+      marker.bindPopup(`
+        <div style="min-width:230px;font-family:sans-serif;line-height:1.45;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+            <strong style="font-size:14px;">${escapeHtml(p.name)}</strong>
+            ${statusBadge}
+          </div>
+          <div style="font-size:12px;"><strong>Gedung:</strong> ${escapeHtml(p.building)}</div>
+          <div style="font-size:12px;color:#0b4f3a;"><strong>Lantai:</strong> ${escapeHtml(p.floor)}</div>
+          ${p.gateOrLandmark ? `<div style="font-size:12px;"><strong>Pintu/Patokan:</strong> ${escapeHtml(p.gateOrLandmark)}</div>` : ""}
+          ${p.altitude != null ? `<div style="font-size:11px;color:#555;">Elevasi GPS: ${Math.round(p.altitude)} m mdpl ${p.accuracy ? `(±${Math.round(p.accuracy)}m)` : ""}</div>` : ""}
+          ${p.note ? `<div style="font-size:11px;color:#333;margin-top:4px;background:#faf8f3;padding:5px;border-radius:6px;">"${escapeHtml(p.note)}"</div>` : ""}
+          <div style="margin-top:8px;">
+            <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#0b4f3a;color:#fff;text-decoration:none;font-size:11px;font-weight:700;padding:5px 10px;border-radius:8px;">Buka Rute Google Maps →</a>
+          </div>
+        </div>
+      `);
+
+      marker.on("click", () => onSelectPilgrim(p.id));
+      marker.addTo(group);
+
+      if (selectedPilgrimId === p.id) {
+        map.flyTo([p.lat, p.lng], 18, { duration: 0.8 });
+        marker.openPopup();
+      }
+    }
+
+    if (!hasFittedRef.current && bounds.length > 0 && !selectedPilgrimId) {
+      map.fitBounds(bounds as L.LatLngBoundsExpression, {
+        padding: [40, 40],
+        maxZoom: 17,
+      });
+      hasFittedRef.current = true;
+    }
+  }, [pilgrims, meetingPoint, selectedPilgrimId, onSelectPilgrim]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="w-full h-[380px] sm:h-[440px] rounded-2xl overflow-hidden border border-[#e5e0d5]"
+    />
+  );
+}

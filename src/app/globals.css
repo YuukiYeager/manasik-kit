@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+:root {
+  --bg-ivory: #faf8f3;
+  --bg-card: #ffffff;
+  --emerald-deep: #0b4f3a;
+  --emerald-mid: #0f6b4e;
+  --gold-accent: #c89b3c;
+  --gold-soft: #f6ecd2;
+  --ink-primary: #17231e;
+  --ink-muted: #52635c;
+  --border-subtle: #e5e0d5;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: 16px;
+}
+
+html.elderly-mode {
+  font-size: 19px;
+}
+
+body {
+  background-color: var(--bg-ivory);
+  color: var(--ink-primary);
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-arabic {
+  font-family: "Amiri", "Traditional Arabic", "Geeza Pro", serif;
+  direction: rtl;
+  line-height: 2;
+}
+
+/* Subtle Islamic geometric header pattern */
+.haramain-pattern {
+  background-color: #0b4f3a;
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(212, 175, 87, 0.18), transparent 45%),
+    radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.2), transparent 40%),
+    linear-gradient(135deg, #093d2d 0%, #0b4f3a 55%, #115e46 100%);
+}
+
+/* Leaflet overrides for smooth rendering inside Tailwind */
+.leaflet-container {
+  font-family: inherit;
+  z-index: 10;
+}
+
+@keyframes sos-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(220, 38, 38, 0);
+  }
+}
+
+.sos-pulse {
+  animation: sos-pulse 1.8s infinite;
+}

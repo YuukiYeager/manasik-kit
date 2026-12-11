@@ -21,6 +21,8 @@ build/
 .nuxt/
 .vercel/
 coverage/
+*.tsbuildinfo
+next-env.d.ts
 
 # Python
 __pycache__/

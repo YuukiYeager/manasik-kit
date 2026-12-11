@@ -1,0 +1,559 @@
+"use client";
+
+import React, { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  AlertCircle,
+  Bookmark,
+  BookOpen,
+  CheckCircle2,
+  RotateCcw,
+  RotateCw,
+  Search,
+  Volume2,
+} from "lucide-react";
+import {
+  DOA_LIST,
+  IHRAM_PROHIBITIONS,
+  MANASIK_STEPS,
+  TAWAF_ROUND_PROMPTS,
+} from "@/data/manasik";
+
+function speakArabic(text: string) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = "ar-SA";
+  utter.rate = 0.85;
+  window.speechSynthesis.speak(utter);
+}
+
+function ManasikContent() {
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get("tab");
+
+  const [tab, setTab] = useState<"panduan" | "counter" | "doa">(
+    initialTab === "counter"
+      ? "counter"
+      : initialTab === "doa"
+        ? "doa"
+        : "panduan"
+  );
+  const [ritualType, setRitualType] = useState<"umroh" | "haji">("umroh");
+  const [completedSteps, setCompletedSteps] = useState<string[]>([]);
+
+  // Counter Tawaf & Sa'i state
+  const [counterMode, setCounterMode] = useState<"tawaf" | "sai">("tawaf");
+  const [count, setCount] = useState<number>(0);
+  const lastTapRef = useRef<number>(0);
+
+  // Doa state
+  const [doaSearch, setDoaSearch] = useState("");
+  const [favorites, setFavorites] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const savedSteps = localStorage.getItem("manasik_completed_steps");
+      if (savedSteps) setCompletedSteps(JSON.parse(savedSteps));
+      const savedFavs = localStorage.getItem("manasik_fav_doa");
+      if (savedFavs) setFavorites(JSON.parse(savedFavs));
+      const savedCount = localStorage.getItem("manasik_counter_state");
+      if (savedCount) {
+        const parsed = JSON.parse(savedCount);
+        if (parsed.mode === "tawaf" || parsed.mode === "sai")
+          setCounterMode(parsed.mode);
+        if (typeof parsed.count === "number") setCount(parsed.count);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleStep = (id: string) => {
+    setCompletedSteps((prev) => {
+      const next = prev.includes(id)
+        ? prev.filter((item) => item !== id)
+        : [...prev, id];
+      try {
+        localStorage.setItem("manasik_completed_steps", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const incrementCounter = () => {
+    // Anti accidental double tap (600ms guard)
+    const now = Date.now();
+    if (now - lastTapRef.current < 600) return;
+    lastTapRef.current = now;
+
+    setCount((prev) => {
+      const next = prev >= 7 ? 7 : prev + 1;
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate(next === 7 ? [120, 80, 120] : 50);
+      }
+      try {
+        localStorage.setItem(
+          "manasik_counter_state",
+          JSON.stringify({ mode: counterMode, count: next })
+        );
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const resetCounter = (mode = counterMode) => {
+    setCounterMode(mode);
+    setCount(0);
+    try {
+      localStorage.setItem(
+        "manasik_counter_state",
+        JSON.stringify({ mode, count: 0 })
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const toggleFavorite = (id: string) => {
+    setFavorites((prev) => {
+      const next = prev.includes(id)
+        ? prev.filter((x) => x !== id)
+        : [...prev, id];
+      try {
+        localStorage.setItem("manasik_fav_doa", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const filteredSteps = MANASIK_STEPS.filter((s) => s.type === ritualType);
+  const doneInRitual = filteredSteps.filter((s) =>
+    completedSteps.includes(s.id)
+  ).length;
+
+  const currentRoundPrompt =
+    TAWAF_ROUND_PROMPTS[Math.min(Math.max(count, 1), 7) - 1];
+
+  const filteredDoa = DOA_LIST.filter((d) => {
+    const q = doaSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      d.title.toLowerCase().includes(q) ||
+      d.occasion.toLowerCase().includes(q) ||
+      d.translation.toLowerCase().includes(q)
+    );
+  }).sort((a, b) => {
+    const af = favorites.includes(a.id) ? 1 : 0;
+    const bf = favorites.includes(b.id) ? 1 : 0;
+    return bf - af;
+  });
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
+          <BookOpen className="w-6 h-6 text-[#0b4f3a]" />
+          Panduan Manasik, Counter &amp; Doa
+        </h1>
+        <p className="text-sm text-[#52635c]">
+          Tuntunan praktis Umroh &amp; Haji, penghitung putaran Tawaf/Sa&apos;i, dan
+          kumpulan doa lengkap dengan audio.
+        </p>
+      </div>
+
+      {/* Main Tabs */}
+      <div className="grid grid-cols-3 gap-2 bg-white p-1.5 rounded-2xl border border-[#e5e0d5]">
+        {[
+          { id: "panduan", label: "Panduan Manasik" },
+          { id: "counter", label: "Counter Tawaf & Sa'i" },
+          { id: "doa", label: "Doa & Dzikir" },
+        ].map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() =>
+              setTab(item.id as "panduan" | "counter" | "doa")
+            }
+            className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+              tab === item.id
+                ? "bg-[#0b4f3a] text-white shadow-xs"
+                : "text-[#52635c] hover:bg-[#faf8f3]"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: PANDUAN MANASIK */}
+      {tab === "panduan" ? (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex rounded-xl bg-white border border-[#e5e0d5] p-1">
+              <button
+                type="button"
+                onClick={() => setRitualType("umroh")}
+                className={`px-4 py-2 rounded-lg text-sm font-bold cursor-pointer ${
+                  ritualType === "umroh"
+                    ? "bg-[#0b4f3a] text-white"
+                    : "text-[#52635c]"
+                }`}
+              >
+                Alur Umroh (4 Tahap)
+              </button>
+              <button
+                type="button"
+                onClick={() => setRitualType("haji")}
+                className={`px-4 py-2 rounded-lg text-sm font-bold cursor-pointer ${
+                  ritualType === "haji"
+                    ? "bg-[#0b4f3a] text-white"
+                    : "text-[#52635c]"
+                }`}
+              >
+                Alur Haji Tamattu&apos; (6 Tahap)
+              </button>
+            </div>
+
+            <div className="text-sm font-semibold text-[#0b4f3a]">
+              Progres: {doneInRitual} / {filteredSteps.length} selesai
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {filteredSteps.map((step) => {
+              const done = completedSteps.includes(step.id);
+              return (
+                <div
+                  key={step.id}
+                  className={`rounded-2xl border p-5 transition-all ${
+                    done
+                      ? "bg-emerald-50/70 border-emerald-300"
+                      : "bg-white border-[#e5e0d5]"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="w-7 h-7 rounded-full bg-[#0b4f3a] text-white text-xs font-bold flex items-center justify-center">
+                          {step.order}
+                        </span>
+                        <h2 className="font-bold text-base sm:text-lg text-[#17231e]">
+                          {step.title}
+                        </h2>
+                        <span className="font-arabic text-base text-[#0b4f3a]">
+                          {step.arabicTitle}
+                        </span>
+                      </div>
+                      <p className="text-xs font-semibold text-[#8a6518]">
+                        Lokasi: {step.location}
+                      </p>
+                      <p className="text-sm text-[#52635c] pt-1">
+                        {step.summary}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleStep(step.id)}
+                      className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                        done
+                          ? "bg-[#0b4f3a] text-white border-[#0b4f3a]"
+                          : "bg-[#faf8f3] text-[#17231e] border-[#e5e0d5]"
+                      }`}
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>{done ? "Selesai" : "Tandai"}</span>
+                    </button>
+                  </div>
+
+                  {step.niatArabic ? (
+                    <div className="mt-4 bg-[#faf8f3] border border-[#e5e0d5] rounded-xl p-4 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase text-[#8a6518]">
+                          Bacaan Niat
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => speakArabic(step.niatArabic!)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#0b4f3a] hover:underline cursor-pointer"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                          Dengar
+                        </button>
+                      </div>
+                      <p className="font-arabic text-2xl text-right text-[#17231e]">
+                        {step.niatArabic}
+                      </p>
+                      <p className="text-xs italic text-[#0b4f3a] font-medium">
+                        {step.niatLatin}
+                      </p>
+                      <p className="text-xs text-[#52635c]">
+                        &ldquo;{step.niatMeaning}&rdquo;
+                      </p>
+                    </div>
+                  ) : null}
+
+                  <ul className="mt-3 space-y-1.5 text-sm text-[#17231e] list-disc pl-5">
+                    {step.details.map((d, i) => (
+                      <li key={i}>{d}</li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Larangan Ihram */}
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 space-y-2.5">
+            <h3 className="font-bold text-base text-amber-950 flex items-center gap-2">
+              <AlertCircle className="w-5 h-5 text-amber-700" />
+              Larangan Selama Dalam Keadaan Ihram
+            </h3>
+            <ul className="list-disc pl-5 space-y-1.5 text-sm text-amber-950">
+              {IHRAM_PROHIBITIONS.map((item, idx) => (
+                <li key={idx}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ) : null}
+
+      {/* TAB 2: COUNTER TAWAF & SA'I */}
+      {tab === "counter" ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7 bg-white rounded-3xl border border-[#e5e0d5] p-6 sm:p-8 flex flex-col items-center text-center space-y-5">
+            <div className="inline-flex rounded-xl bg-[#faf8f3] border border-[#e5e0d5] p-1">
+              <button
+                type="button"
+                onClick={() => resetCounter("tawaf")}
+                className={`px-4 py-2 rounded-lg text-sm font-bold cursor-pointer ${
+                  counterMode === "tawaf"
+                    ? "bg-[#0b4f3a] text-white"
+                    : "text-[#52635c]"
+                }`}
+              >
+                Tawaf (7 Putaran)
+              </button>
+              <button
+                type="button"
+                onClick={() => resetCounter("sai")}
+                className={`px-4 py-2 rounded-lg text-sm font-bold cursor-pointer ${
+                  counterMode === "sai"
+                    ? "bg-[#0b4f3a] text-white"
+                    : "text-[#52635c]"
+                }`}
+              >
+                Sa&apos;i (Shafa ↔ Marwah)
+              </button>
+            </div>
+
+            {counterMode === "sai" ? (
+              <div className="px-4 py-2 rounded-full bg-emerald-50 border border-emerald-200 text-xs sm:text-sm font-bold text-[#0b4f3a]">
+                {count === 0
+                  ? "Mulai dari Bukit Shafa → menuju Marwah"
+                  : count >= 7
+                    ? "Selesai 7 Lintasan di Bukit Marwah — Lanjut Tahallul!"
+                    : count % 2 === 1
+                      ? `Lintasan ${count + 1}: Marwah → Shafa`
+                      : `Lintasan ${count + 1}: Shafa → Marwah`}
+              </div>
+            ) : (
+              <div className="px-4 py-2 rounded-full bg-emerald-50 border border-emerald-200 text-xs sm:text-sm font-bold text-[#0b4f3a]">
+                {count === 0
+                  ? "Mulai sejajar Hajar Aswad (Ka'bah di sebelah kiri)"
+                  : count >= 7
+                    ? "Alhamdulillah, 7 Putaran Tawaf Selesai!"
+                    : `Sedang di Putaran ke-${count} dari 7`}
+              </div>
+            )}
+
+            {/* Big Anti-Mistap Counter Button */}
+            <button
+              type="button"
+              onClick={incrementCounter}
+              disabled={count >= 7}
+              className={`w-56 h-56 rounded-full flex flex-col items-center justify-center shadow-lg border-8 transition-transform active:scale-95 cursor-pointer ${
+                count >= 7
+                  ? "bg-emerald-600 border-emerald-200 text-white"
+                  : "haramain-pattern border-[#e5c774]/70 text-white"
+              }`}
+            >
+              <span className="text-6xl font-extrabold font-mono leading-none">
+                {count}
+              </span>
+              <span className="text-sm text-[#e5c774] font-semibold mt-2">
+                dari 7 {counterMode === "tawaf" ? "Putaran" : "Lintasan"}
+              </span>
+              <span className="text-xs text-emerald-100 mt-1 flex items-center gap-1">
+                <RotateCw className="w-3.5 h-3.5" />
+                {count >= 7 ? "Selesai!" : "Ketuk Saat Sampai Batas"}
+              </span>
+            </button>
+
+            {/* 7 Dots Progress */}
+            <div className="flex items-center gap-2">
+              {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                <div
+                  key={n}
+                  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border ${
+                    n <= count
+                      ? "bg-[#0b4f3a] text-white border-[#0b4f3a]"
+                      : "bg-[#faf8f3] text-[#52635c] border-[#e5e0d5]"
+                  }`}
+                >
+                  {n}
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setCount((c) => Math.max(0, c - 1))}
+                className="px-4 py-2 rounded-xl border border-[#e5e0d5] text-sm font-semibold hover:bg-[#faf8f3] cursor-pointer"
+              >
+                -1 Koreksi
+              </button>
+              <button
+                type="button"
+                onClick={() => resetCounter(counterMode)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm font-semibold hover:bg-red-100 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Reset
+              </button>
+            </div>
+          </div>
+
+          {/* Recommended Dhikr for Current Round */}
+          <div className="lg:col-span-5 bg-white rounded-3xl border border-[#e5e0d5] p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#8a6518]">
+                Anjuran Dzikir Putaran {Math.max(1, count)}
+              </span>
+              <button
+                type="button"
+                onClick={() => speakArabic(currentRoundPrompt.arabic)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-[#0b4f3a] text-xs font-bold cursor-pointer"
+              >
+                <Volume2 className="w-4 h-4" />
+                Audio Arab
+              </button>
+            </div>
+            <h3 className="font-bold text-base text-[#17231e]">
+              {currentRoundPrompt.focus}
+            </h3>
+            <div className="bg-[#faf8f3] rounded-2xl p-4 border border-[#e5e0d5] space-y-2">
+              <p className="font-arabic text-2xl text-right text-[#17231e]">
+                {currentRoundPrompt.arabic}
+              </p>
+              <p className="text-sm italic text-[#0b4f3a] font-medium">
+                {currentRoundPrompt.latin}
+              </p>
+              <p className="text-xs sm:text-sm text-[#52635c]">
+                &ldquo;{currentRoundPrompt.meaning}&rdquo;
+              </p>
+            </div>
+            <p className="text-xs text-[#52635c]">
+              Catatan: Tidak ada doa wajib khusus yang membatasi setiap putaran
+              Tawaf; jamaah bebas berdoa sesuai hajat, dan disunnahkan membaca
+              doa Sapu Jagat antara Rukun Yamani dan Hajar Aswad.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {/* TAB 3: DOA & DZIKIR */}
+      {tab === "doa" ? (
+        <div className="space-y-4">
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#52635c] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={doaSearch}
+              onChange={(e) => setDoaSearch(e.target.value)}
+              placeholder="Cari doa (mis. Talbiyah, Zamzam, Ka'bah, Arafah)..."
+              className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white border border-[#e5e0d5] text-sm focus:outline-none focus:border-[#0b4f3a]"
+            />
+          </div>
+
+          <div className="space-y-4">
+            {filteredDoa.map((doa) => {
+              const isFav = favorites.includes(doa.id);
+              return (
+                <div
+                  key={doa.id}
+                  className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-bold text-base text-[#17231e]">
+                        {doa.title}
+                      </h3>
+                      <p className="text-xs text-[#8a6518] font-medium">
+                        {doa.occasion}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => speakArabic(doa.arabic)}
+                        aria-label={`Putar audio ${doa.title}`}
+                        className="p-2 rounded-xl bg-emerald-50 text-[#0b4f3a] hover:bg-emerald-100 cursor-pointer"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleFavorite(doa.id)}
+                        aria-label={`Simpan favorit ${doa.title}`}
+                        className={`p-2 rounded-xl border cursor-pointer ${
+                          isFav
+                            ? "bg-[#f6ecd2] text-[#8a6518] border-[#c89b3c]"
+                            : "bg-[#faf8f3] text-[#52635c] border-[#e5e0d5]"
+                        }`}
+                      >
+                        <Bookmark className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className="font-arabic text-2xl sm:text-3xl text-right text-[#17231e] bg-[#faf8f3] p-4 rounded-xl border border-[#f0ece3]">
+                    {doa.arabic}
+                  </p>
+                  <p className="text-sm italic text-[#0b4f3a] font-medium">
+                    {doa.latin}
+                  </p>
+                  <p className="text-sm text-[#52635c] leading-relaxed">
+                    Artinya: &ldquo;{doa.translation}&rdquo;
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export default function ManasikPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-8 text-center text-sm text-[#52635c]">
+          Memuat panduan manasik...
+        </div>
+      }
+    >
+      <ManasikContent />
+    </Suspense>
+  );
+}
