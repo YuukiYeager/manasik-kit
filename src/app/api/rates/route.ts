@@ -48,7 +48,8 @@ async function fetchFromErApi(): Promise<{
   updatedAt: string;
 } | null> {
   try {
-    const res = await fetch("https://open.er-api.com/v6/latest/IDR", {
+    // Query USD base so IDR (~16,000+) & SAR (3.75) stay full precision with zero tiny-decimal rounding loss
+    const res = await fetch("https://open.er-api.com/v6/latest/USD", {
       next: { revalidate: 1800 },
     });
     if (!res.ok) return null;
@@ -57,12 +58,15 @@ async function fetchFromErApi(): Promise<{
       time_last_update_utc?: string;
       rates?: Record<string, number>;
     };
-    if (data.result !== "success" || !data.rates) return null;
+    const usdToIdr = data.rates?.IDR;
+    if (data.result !== "success" || !data.rates || !usdToIdr || usdToIdr <= 0) {
+      return null;
+    }
     const out: Record<string, number> = { ...DEFAULT_RATES };
     for (const code of TARGET_CODES) {
-      const perIdr = data.rates[code];
-      if (typeof perIdr === "number" && perIdr > 0) {
-        out[code] = Math.round(1 / perIdr);
+      const perUsd = code === "USD" ? 1 : data.rates[code];
+      if (typeof perUsd === "number" && perUsd > 0) {
+        out[code] = Math.round(usdToIdr / perUsd);
       }
     }
     return {
@@ -77,17 +81,18 @@ async function fetchFromErApi(): Promise<{
 async function fetchFromCurrencyApi(): Promise<Record<string, number> | null> {
   try {
     const res = await fetch(
-      "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/idr.json",
+      "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json",
       { next: { revalidate: 1800 } }
     );
     if (!res.ok) return null;
-    const data = (await res.json()) as { idr?: Record<string, number> };
-    if (!data.idr) return null;
+    const data = (await res.json()) as { usd?: Record<string, number> };
+    const usdToIdr = data.usd?.idr;
+    if (!data.usd || !usdToIdr || usdToIdr <= 0) return null;
     const out: Record<string, number> = { ...DEFAULT_RATES };
     for (const code of TARGET_CODES) {
-      const perIdr = data.idr[code.toLowerCase()];
-      if (typeof perIdr === "number" && perIdr > 0) {
-        out[code] = Math.round(1 / perIdr);
+      const perUsd = code === "USD" ? 1 : data.usd[code.toLowerCase()];
+      if (typeof perUsd === "number" && perUsd > 0) {
+        out[code] = Math.round(usdToIdr / perUsd);
       }
     }
     return out;
