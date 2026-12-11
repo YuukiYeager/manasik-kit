@@ -327,16 +327,16 @@ export default function AdminPage() {
     URL.revokeObjectURL(url);
   };
 
+  // Check HttpOnly session cookie on mount (stays logged in securely for 7 days across refreshes)
   useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem("manasik_admin_pin");
-      if (saved) {
-        setAdminPin(saved);
-        setAuthenticated(true);
-      }
-    } catch {
-      // ignore
-    }
+    fetch("/api/admin/auth", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.authenticated) {
+          setAuthenticated(true);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const fetchSnapshot = useCallback(async () => {
@@ -418,12 +418,13 @@ export default function AdminPage() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setAuthenticated(false);
     setAdminPin("");
     setPinInput("");
     try {
       sessionStorage.removeItem("manasik_admin_pin");
+      await fetch("/api/admin/auth", { method: "DELETE" });
     } catch {
       // ignore
     }
@@ -565,13 +566,18 @@ export default function AdminPage() {
             </button>
           </form>
 
-          <div className="bg-[#f6ecd2]/70 border border-[#e5c774] rounded-xl p-3.5 text-xs text-[#6e5010] space-y-1">
-            <p className="font-bold">Info Uji Coba / Default PIN:</p>
+          <div className="bg-[#f6ecd2]/70 border border-[#e5c774] rounded-xl p-3.5 text-xs text-[#6e5010] space-y-1.5">
+            <p className="font-bold">Akses Tersembunyi Khusus Muthawwif:</p>
             <p>
-              PIN default demo adalah <strong className="font-mono">1447</strong>.
-              Untuk produksi, ubah melalui Environment Variable{" "}
+              Halaman ini tidak ditampilkan di menu jamaah. Simpan alamat{" "}
+              <code className="font-mono bg-white/70 px-1 rounded">/muthawwif</code>{" "}
+              (atau{" "}
+              <code className="font-mono bg-white/70 px-1 rounded">/admin</code>)
+              ke Layar Utama HP Anda, atau <strong>ketuk logo م 5x</strong> di
+              Beranda. PIN default uji coba:{" "}
+              <strong className="font-mono">1447</strong> (atur{" "}
               <code className="font-mono bg-white/70 px-1 rounded">ADMIN_PIN</code>{" "}
-              di pengaturan Vercel.
+              di Vercel untuk keamanan produksi).
             </p>
           </div>
         </div>

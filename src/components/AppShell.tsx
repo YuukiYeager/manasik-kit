@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpen,
   Clock,
@@ -13,7 +13,6 @@ import {
   Menu,
   Moon,
   Radio,
-  ShieldAlert,
   Sun,
   Type,
   WifiOff,
@@ -61,13 +60,6 @@ const CORE_NAV_ITEMS: NavItem[] = [
     badge: "SOS",
   },
   {
-    href: "/admin",
-    label: "Admin / Muthawwif",
-    shortLabel: "Admin",
-    icon: ShieldAlert,
-    matchPaths: ["/admin"],
-  },
-  {
     href: "/manasik",
     label: "Ibadah, Manasik & Fiqih",
     shortLabel: "Ibadah",
@@ -102,16 +94,38 @@ const MOBILE_BOTTOM_TABS: NavItem[] = [
   CORE_NAV_ITEMS[0], // Beranda
   CORE_NAV_ITEMS[1], // Sholat & Kiblat
   CORE_NAV_ITEMS[3], // SOS (center red highlight)
-  CORE_NAV_ITEMS[5], // Ibadah & Manasik
-  CORE_NAV_ITEMS[8], // Alat Bantu
+  CORE_NAV_ITEMS[4], // Ibadah & Manasik
+  CORE_NAV_ITEMS[7], // Alat Bantu
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [elderlyMode, setElderlyMode] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
+  const secretTapRef = useRef<{ count: number; firstAt: number }>({
+    count: 0,
+    firstAt: 0,
+  });
+
+  const handleSecretLogoTap = (e: React.MouseEvent) => {
+    const now = Date.now();
+    const cur = secretTapRef.current;
+    if (now - cur.firstAt > 3000) {
+      secretTapRef.current = { count: 1, firstAt: now };
+      return;
+    }
+    const nextCount = cur.count + 1;
+    secretTapRef.current = { count: nextCount, firstAt: cur.firstAt };
+    if (nextCount >= 5) {
+      e.preventDefault();
+      e.stopPropagation();
+      secretTapRef.current = { count: 0, firstAt: 0 };
+      router.push("/admin");
+    }
+  };
 
   useEffect(() => {
     try {
@@ -165,7 +179,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-[#0b4f3a] dark:bg-[#07261c] text-white border-r border-emerald-950/30 z-30">
         <div className="p-5 border-b border-white/10">
           <Link href="/" className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#122720] border border-[#e5c774]/60 flex items-center justify-center shrink-0">
+            <div
+              onClick={handleSecretLogoTap}
+              className="w-11 h-11 rounded-2xl bg-[#122720] border border-[#e5c774]/60 flex items-center justify-center shrink-0"
+            >
               <span className="font-arabic text-2xl text-[#e5c774] !leading-none -translate-y-1 select-none">
                 م
               </span>
@@ -249,7 +266,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-30 bg-[#faf8f3]/95 backdrop-blur border-b border-[#e5e0d5] lg:hidden">
           <div className="px-3.5 h-15 flex items-center justify-between gap-2">
             <Link href="/" className="flex items-center gap-2 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-[#0b4f3a] border border-[#d4af57]/60 flex items-center justify-center shrink-0">
+              <div
+                onClick={handleSecretLogoTap}
+                className="w-9 h-9 rounded-xl bg-[#0b4f3a] border border-[#d4af57]/60 flex items-center justify-center shrink-0"
+              >
                 <span className="font-arabic text-xl text-[#e5c774] !leading-none -translate-y-0.5 select-none">
                   م
                 </span>

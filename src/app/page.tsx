@@ -15,7 +15,6 @@ import {
   Megaphone,
   Pin,
   Search,
-  ShieldAlert,
   Sparkles,
   ThermometerSun,
   Volume2,
@@ -117,8 +116,8 @@ interface PinnedArabic {
 export default function HomePage() {
   const { location, refreshGps } = useAutoLocation();
   const [now, setNow] = useState<Date | null>(null);
-  const [sosCount, setSosCount] = useState<number>(0);
   const [announcements, setAnnouncements] = useState<GroupAnnouncement[]>([]);
+  const [meetingTitle, setMeetingTitle] = useState<string>("");
   const [weather, setWeather] = useState<{
     temp: number;
     condition: string;
@@ -148,16 +147,13 @@ export default function HomePage() {
 
     let active = true;
     Promise.all([
-      fetch("/api/tracking").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/tracking/meeting").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/announcements").then((r) => (r.ok ? r.json() : null)),
     ])
-      .then(([trackData, annData]) => {
+      .then(([meetData, annData]) => {
         if (!active) return;
-        if (trackData?.pilgrims) {
-          setSosCount(
-            trackData.pilgrims.filter((p: { status: string }) => p.status === "sos")
-              .length
-          );
+        if (meetData?.meetingPoint?.title) {
+          setMeetingTitle(meetData.meetingPoint.title);
         }
         if (annData?.announcements) {
           setAnnouncements(annData.announcements.slice(0, 2));
@@ -584,26 +580,20 @@ export default function HomePage() {
         </Link>
 
         <Link
-          href="/admin"
-          className="group rounded-2xl bg-white hover:border-[#0b4f3a] border border-[#e5e0d5] p-4 sm:p-5 shadow-xs transition-all flex items-center justify-between gap-3"
+          href="/lacak"
+          className="group bg-white hover:border-[#0b4f3a] border border-[#e5e0d5] rounded-2xl p-4 sm:p-5 shadow-xs transition-all flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
-              <ShieldAlert className="w-6 h-6 text-amber-700" />
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+              <MapPin className="w-6 h-6 text-[#0b4f3a]" />
             </div>
             <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-bold text-base sm:text-lg text-[#17231e] leading-snug">
-                  Dashboard Admin / Muthawwif
-                </h2>
-                {sosCount > 0 ? (
-                  <span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-red-100 text-red-700">
-                    {sosCount} SOS
-                  </span>
-                ) : null}
-              </div>
+              <h2 className="font-bold text-base sm:text-lg text-[#17231e] leading-snug">
+                Titik Kumpul Rombongan
+              </h2>
               <p className="text-xs text-[#52635c] mt-0.5">
-                Peta live, jejak GPS, lantai gedung, WA &amp; absensi bus.
+                {meetingTitle ||
+                  "Lihat lokasi kumpul utama & navigasi kembali ke rombongan."}
               </p>
             </div>
           </div>

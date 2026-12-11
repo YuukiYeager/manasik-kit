@@ -222,6 +222,20 @@ function PerjalananContent() {
       const fp = localStorage.getItem("manasik_family_phone");
       if (fp) setFamilyPhone(fp);
     } catch {}
+
+    // Auto-sync live SAR -> IDR rate
+    fetch("/api/rates")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        const sar = d?.rates?.SAR;
+        if (typeof sar === "number" && sar > 1000) {
+          setSarRate(sar);
+          try {
+            localStorage.setItem("manasik_sar_rate", String(sar));
+          } catch {}
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const persist = (key: string, val: unknown) => {

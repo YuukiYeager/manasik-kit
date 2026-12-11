@@ -21,6 +21,7 @@ import {
   PhoneCall,
   Plus,
   Printer,
+  RefreshCw,
   RotateCcw,
   ThermometerSun,
   Trash2,
@@ -217,10 +218,20 @@ function ToolsContent() {
   const [contactPhone, setContactPhone] = useState("");
   const [contactNote, setContactNote] = useState("");
 
-  // Multi-Currency converter state (SAR + Umroh Plus: TRY, EGP, AED, JOD)
+  // Multi-Currency converter state (auto-fetched live rates for SAR + Umroh Plus)
   const [currencyCode, setCurrencyCode] = useState<
     "SAR" | "TRY" | "EGP" | "AED" | "JOD"
   >("SAR");
+  const [liveRates, setLiveRates] = useState<Record<string, number>>({
+    SAR: 4300,
+    TRY: 480,
+    EGP: 330,
+    AED: 4400,
+    JOD: 22800,
+  });
+  const [rateSource, setRateSource] = useState<string>("Memuat kurs live...");
+  const [rateUpdatedAt, setRateUpdatedAt] = useState<string>("");
+  const [rateLoading, setRateLoading] = useState<boolean>(false);
   const [rate, setRate] = useState<number>(4300);
   const [sarAmount, setSarAmount] = useState<string>("50");
   const [idrAmount, setIdrAmount] = useState<string>("215000");
@@ -287,6 +298,44 @@ function ToolsContent() {
     }
   }, [searchParams]);
 
+  const fetchLiveRates = async (activeCode = currencyCode) => {
+    setRateLoading(true);
+    try {
+      const res = await fetch("/api/rates", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        rates?: Record<string, number>;
+        source?: string;
+        updatedAt?: string;
+      };
+      if (data.rates) {
+        setLiveRates(data.rates);
+        if (data.source) setRateSource(data.source);
+        if (data.updatedAt) setRateUpdatedAt(data.updatedAt);
+        const nextRate = data.rates[activeCode];
+        if (typeof nextRate === "number" && nextRate > 0) {
+          setRate(nextRate);
+          const num = parseFloat(sarAmount) || 50;
+          setIdrAmount(String(Math.round(num * nextRate)));
+        }
+        if (typeof data.rates.SAR === "number" && data.rates.SAR > 0) {
+          try {
+            localStorage.setItem("manasik_sar_rate", String(data.rates.SAR));
+          } catch {}
+        }
+      }
+    } catch {
+      setRateSource("Estimasi Offline");
+    } finally {
+      setRateLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void fetchLiveRates("SAR");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Clock tick for Ultra Battery Saver view
   useEffect(() => {
     const updateClock = () => {
@@ -319,9 +368,10 @@ function ToolsContent() {
     setCurrencyCode(code);
     const found =
       CURRENCY_PRESETS.find((c) => c.code === code) ?? CURRENCY_PRESETS[0];
-    setRate(found.defaultRate);
+    const nextRate = liveRates[code] || found.defaultRate;
+    setRate(nextRate);
     const num = parseFloat(sarAmount) || 50;
-    setIdrAmount(String(Math.round(num * found.defaultRate)));
+    setIdrAmount(String(Math.round(num * nextRate)));
   };
 
   const printLanyardIdCard = () => {
@@ -1568,24 +1618,42 @@ function ToolsContent() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <h2 className="font-bold text-lg text-[#17231e]">
-                Konverter Mata Uang Saudi &amp; Umroh Plus ↔ Rupiah
+                Konverter Mata Uang Otomatis ↔ Rupiah
               </h2>
               <p className="text-xs text-[#52635c]">
-                Pilih Riyal Saudi (SAR) atau mata uang Umroh Plus (Turki, Mesir,
-                Dubai, Yordania).
+                Sumber: <strong className="text-[#0b4f3a]">{rateSource}</strong>
+                {rateUpdatedAt ? " • Kurs diperbarui otomatis" : ""}
               </p>
             </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="font-semibold text-[#52635c]">
-                1 {currencyCode} = Rp
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-mono font-bold px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[#0b4f3a]">
+                1 {currencyCode} = Rp {rate.toLocaleString("id-ID")}
               </span>
-              <input
-                type="number"
-                value={rate}
-                onChange={(e) => handleRateChange(e.target.value)}
-                className="w-24 px-2.5 py-1.5 rounded-lg border border-[#e5e0d5] bg-[#faf8f3] font-mono font-bold text-right"
-              />
+              <button
+                type="button"
+                onClick={() => void fetchLiveRates(currencyCode)}
+                disabled={rateLoading}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#faf8f3] border border-[#e5e0d5] text-xs font-bold text-[#0b4f3a] cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${rateLoading ? "animate-spin" : ""}`}
+                />
+                {rateLoading ? "Memuat..." : "Segarkan"}
+              </button>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-[11px] text-[#52635c] bg-[#faf8f3] px-3 py-2 rounded-xl border border-[#e5e0d5]">
+            <span>
+              Kurs terisi otomatis. Ingin simulasi harga money changer?
+            </span>
+            <input
+              type="number"
+              aria-label="Edit kurs manual opsional"
+              value={rate}
+              onChange={(e) => handleRateChange(e.target.value)}
+              className="w-20 px-2 py-1 rounded-lg border border-[#e5e0d5] bg-white font-mono font-bold text-right text-[#17231e]"
+            />
           </div>
 
           {/* Currency selector pills */}

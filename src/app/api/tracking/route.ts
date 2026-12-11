@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { metric } from "@vercel/functions";
+import { isMuthawwifAuthorized } from "@/lib/admin-auth";
 import { detectZoneAndFloor } from "@/lib/geo";
 import {
   deletePilgrim,
@@ -13,19 +14,15 @@ import type { FloorDetectionSource, PilgrimLocation, PilgrimStatus } from "@/typ
 
 export const dynamic = "force-dynamic";
 
-function getAdminPin(): string {
-  return (process.env.ADMIN_PIN || "1447").trim();
-}
-
 export async function GET(request: NextRequest) {
   const startedAt = performance.now();
   const groupCode = request.nextUrl.searchParams.get("groupCode") || undefined;
+  const authorized = isMuthawwifAuthorized(request);
 
   try {
-    const [pilgrims, meetingPoint] = await Promise.all([
-      listPilgrims(groupCode),
-      getMeetingPoint(),
-    ]);
+    const meetingPoint = await getMeetingPoint();
+    // Only Muthawwif with a valid session cookie can read pilgrim coordinates & personal info
+    const pilgrims = authorized ? await listPilgrims(groupCode) : [];
 
     metric("tracking.snapshot", 1, {
       outcome: "success",
@@ -34,6 +31,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       storageMode: getStorageMode(),
+      authorized,
       pilgrims,
       meetingPoint,
       serverTime: new Date().toISOString(),
@@ -226,10 +224,15 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "ID jamaah diperlukan." }, { status: 400 });
     }
 
+    if (!isMuthawwifAuthorized(request, body.adminPin)) {
+      metric("tracking.status_changed", 1, { outcome: "unauthorized" });
+      return NextResponse.json(
+        { error: "Sesi Muthawwif tidak valid. Silakan login ulang." },
+        { status: 401 }
+      );
+    }
+
     if (body.action === "delete") {
-      if ((body.adminPin || "").trim() !== getAdminPin()) {
-        return NextResponse.json({ error: "PIN Admin tidak valid." }, { status: 401 });
-      }
       await deletePilgrim(id);
       metric("tracking.pilgrim_deleted", 1, { outcome: "success" });
       return NextResponse.json({ ok: true, deletedId: id });

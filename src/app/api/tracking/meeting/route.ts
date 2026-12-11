@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { metric } from "@vercel/functions";
+import { isMuthawwifAuthorized } from "@/lib/admin-auth";
 import { getMeetingPoint, setMeetingPoint } from "@/lib/tracking-store";
 import type { MeetingPoint } from "@/types/tracking";
 
 export const dynamic = "force-dynamic";
-
-function getAdminPin(): string {
-  return (process.env.ADMIN_PIN || "1447").trim();
-}
 
 export async function GET() {
   const meetingPoint = await getMeetingPoint();
@@ -20,10 +17,10 @@ export async function POST(request: NextRequest) {
       adminPin?: string;
     };
 
-    if ((body.adminPin || "").trim() !== getAdminPin()) {
+    if (!isMuthawwifAuthorized(request, body.adminPin)) {
       metric("tracking.meeting_point_updated", 1, { outcome: "unauthorized" });
       return NextResponse.json(
-        { error: "PIN Admin tidak sesuai." },
+        { error: "Sesi / PIN Muthawwif tidak sesuai." },
         { status: 401 }
       );
     }

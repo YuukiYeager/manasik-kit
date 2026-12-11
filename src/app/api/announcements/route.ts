@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { metric } from "@vercel/functions";
+import { isMuthawwifAuthorized } from "@/lib/admin-auth";
 import {
   addAnnouncement,
   listAnnouncements,
@@ -7,10 +8,6 @@ import {
 } from "@/lib/announcements-store";
 
 export const dynamic = "force-dynamic";
-
-function getAdminPin(): string {
-  return (process.env.ADMIN_PIN || "1447").trim();
-}
 
 export async function GET(request: NextRequest) {
   const groupCode = request.nextUrl.searchParams.get("groupCode") || undefined;
@@ -41,9 +38,9 @@ export async function POST(request: NextRequest) {
       priority?: "normal" | "penting";
     };
 
-    if ((body.adminPin || "").trim() !== getAdminPin()) {
+    if (!isMuthawwifAuthorized(request, body.adminPin)) {
       metric("announcements.create", 1, { outcome: "unauthorized" });
-      return NextResponse.json({ error: "PIN Admin tidak valid." }, { status: 401 });
+      return NextResponse.json({ error: "Sesi / PIN Muthawwif tidak valid." }, { status: 401 });
     }
 
     const title = (body.title || "").trim();
@@ -80,8 +77,8 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const body = (await request.json()) as { adminPin?: string; id?: string };
-    if ((body.adminPin || "").trim() !== getAdminPin()) {
-      return NextResponse.json({ error: "PIN Admin tidak valid." }, { status: 401 });
+    if (!isMuthawwifAuthorized(request, body.adminPin)) {
+      return NextResponse.json({ error: "Sesi / PIN Muthawwif tidak valid." }, { status: 401 });
     }
     if (!body.id) {
       return NextResponse.json({ error: "ID pengumuman diperlukan." }, { status: 400 });
