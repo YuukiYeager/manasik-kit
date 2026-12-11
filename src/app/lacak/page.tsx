@@ -21,11 +21,8 @@ import {
   BUILDING_OPTIONS,
   COMMON_GATES,
   detectZoneAndFloor,
-  formatDistance,
-  haversineDistanceMeters,
 } from "@/lib/geo";
 import type {
-  MeetingPoint,
   PilgrimLocation,
   PilgrimStatus,
 } from "@/types/tracking";
@@ -107,7 +104,6 @@ function LacakContent() {
     message: string;
   } | null>(null);
 
-  const [meetingPoint, setMeetingPoint] = useState<MeetingPoint | null>(null);
   const [familyWatchOn, setFamilyWatchOn] = useState<boolean>(false);
   const [familyMembers, setFamilyMembers] = useState<PilgrimLocation[]>([]);
   const autoSyncTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -177,13 +173,6 @@ function LacakContent() {
         .then((b) => setBatteryLevel(Math.round(b.level * 100)))
         .catch(() => {});
     }
-
-    fetch("/api/tracking/meeting")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.meetingPoint) setMeetingPoint(d.meetingPoint);
-      })
-      .catch(() => {});
   }, [searchParams]);
 
   const updateProfileField = <K extends keyof PilgrimProfile>(
@@ -378,16 +367,6 @@ function LacakContent() {
     };
   }, [familyWatchOn, profile.groupCode]);
 
-  const distanceToMeeting =
-    gps && meetingPoint
-      ? haversineDistanceMeters(
-          gps.lat,
-          gps.lng,
-          meetingPoint.lat,
-          meetingPoint.lng
-        )
-      : null;
-
   return (
     <div className="space-y-5 max-w-3xl mx-auto">
       <div>
@@ -553,35 +532,6 @@ function LacakContent() {
           ) : null}
         </div>
       </div>
-
-      {/* MEETING POINT BANNER */}
-      {meetingPoint ? (
-        <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="space-y-0.5">
-            <span className="text-[11px] font-bold uppercase text-blue-800">
-              ★ Titik Kumpul Rombongan ({meetingPoint.groupCode})
-            </span>
-            <p className="font-bold text-sm text-blue-950">
-              {meetingPoint.title} — {meetingPoint.gateOrLandmark}
-            </p>
-            <p className="text-xs text-blue-900">
-              {meetingPoint.building} • {meetingPoint.floor}
-              {distanceToMeeting !== null
-                ? ` • ± ${formatDistance(distanceToMeeting)}`
-                : ""}
-            </p>
-          </div>
-          <a
-            href={`https://www.google.com/maps/dir/?api=1&destination=${meetingPoint.lat},${meetingPoint.lng}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-700 text-white text-xs font-bold shrink-0"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            Arahkan ke Titik Kumpul
-          </a>
-        </div>
-      ) : null}
 
       {/* COLLAPSIBLE OPTIONAL SETTINGS & FAMILY PAIRING */}
       <div className="bg-white rounded-2xl border border-[#e5e0d5] overflow-hidden">
