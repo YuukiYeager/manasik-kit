@@ -179,9 +179,7 @@ function ToolsContent() {
   >("emerald");
   const [beaconBlink, setBeaconBlink] = useState<boolean>(true);
   const [beaconActive, setBeaconActive] = useState<boolean>(false);
-  const [batterySaverActive, setBatterySaverActive] = useState<boolean>(
-    searchParams.get("battery") === "1"
-  );
+  const [batterySaverActive, setBatterySaverActive] = useState<boolean>(false);
   const [clockText, setClockText] = useState("--:--");
   const [mosqueChecks, setMosqueChecks] = useState<string[]>([]);
 
@@ -270,6 +268,25 @@ function ToolsContent() {
     }
   }, []);
 
+  // Sync tab when navigating via ?tab=... and strip legacy ?battery=1 param so refresh never auto-triggers modal
+  useEffect(() => {
+    const t = searchParams.get("tab");
+    if (
+      t === "pintu" ||
+      t === "cuaca" ||
+      t === "idcard" ||
+      t === "suar" ||
+      t === "kurs" ||
+      t === "checklist"
+    ) {
+      setTab(t);
+    }
+    if (searchParams.get("battery")) {
+      const cleanUrl = t ? `/tools?tab=${encodeURIComponent(t)}` : "/tools";
+      window.history.replaceState({}, "", cleanUrl);
+    }
+  }, [searchParams]);
+
   // Clock tick for Ultra Battery Saver view
   useEffect(() => {
     const updateClock = () => {
@@ -308,14 +325,25 @@ function ToolsContent() {
   };
 
   const printLanyardIdCard = () => {
+    const esc = (s: string) =>
+      s
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     const win = window.open("", "_blank", "width=640,height=840");
     if (!win) {
       window.print();
       return;
     }
-    const qrSvg = document.querySelector("#idcard-qr-source svg")?.outerHTML || "";
+    const qrImgSrc =
+      document.querySelector("#idcard-qr-source img")?.getAttribute("src") ||
+      "";
+    const qrHtml = qrImgSrc
+      ? `<img src="${qrImgSrc}" alt="QR Muthawwif" style="width:130px;height:130px;border-radius:8px;" />`
+      : `<div style="font-size:11px;color:#555;">(QR belum dimuat — tutup &amp; coba lagi)</div>`;
     win.document.write(`<!DOCTYPE html>
-<html lang="id"><head><meta charset="utf-8" /><title>Kartu ID Kalung Jamaah — ${idCard.fullName || "Jamaah"}</title>
+<html lang="id"><head><meta charset="utf-8" /><title>Kartu ID Kalung Jamaah — ${esc(idCard.fullName || "Jamaah")}</title>
 <style>
   body { font-family: system-ui, sans-serif; padding: 24px; background: #fff; color: #111; }
   .card { width: 340px; border: 3px solid #0b4f3a; border-radius: 18px; overflow: hidden; margin: 0 auto; }
@@ -326,23 +354,22 @@ function ToolsContent() {
   .ar { direction: rtl; text-align: center; font-size: 16px; font-weight: 700; background: #f6ecd2; padding: 8px; border-radius: 10px; margin-bottom: 10px; color: #0b4f3a; }
   .row { margin-bottom: 6px; }
   .qr { text-align: center; margin-top: 10px; }
-  .qr svg { width: 120px; height: 120px; }
   .cut { text-align: center; font-size: 11px; color: #666; margin-top: 14px; }
   @media print { .noprint { display: none; } }
 </style></head><body>
   <div class="card">
     <div class="hdr">
       <small>KARTU DARURAT JAMAAH INDONESIA</small>
-      <h1>${idCard.fullName || "Nama Jamaah"}</h1>
-      <div>${idCard.kloter || "-"} ${idCard.passportNo ? "• Paspor: " + idCard.passportNo : ""}</div>
+      <h1>${esc(idCard.fullName || "Nama Jamaah")}</h1>
+      <div>${esc(idCard.kloter || "-")} ${idCard.passportNo ? "• Paspor: " + esc(idCard.passportNo) : ""}</div>
     </div>
     <div class="body">
       <div class="ar">أَنَا حَاجّ / مُعْتَمِر مِنْ إِنْدُونِيسْيَا. يُرْجَى مُسَاعَدَتِي لِلِاتِّصَالِ بِمُطَوِّفِي</div>
-      <div class="row"><strong>Hotel Makkah (فندق مكة):</strong> ${idCard.hotelMakkah || "-"}</div>
-      <div class="row"><strong>Hotel Madinah (فندق المدينة):</strong> ${idCard.hotelMadinah || "-"}</div>
-      <div class="row"><strong>Muthawwif (المطوّف):</strong> ${idCard.guideName || "-"} (${idCard.guidePhone || "-"})</div>
-      <div class="row"><strong>Catatan Medis:</strong> ${idCard.medicalNote || "-"}</div>
-      <div class="qr">${qrSvg}<div style="font-size:10px;color:#555;margin-top:4px;">Scan QR untuk hubungi Muthawwif via WhatsApp</div></div>
+      <div class="row"><strong>Hotel Makkah (فندق مكة):</strong> ${esc(idCard.hotelMakkah || "-")}</div>
+      <div class="row"><strong>Hotel Madinah (فندق المدينة):</strong> ${esc(idCard.hotelMadinah || "-")}</div>
+      <div class="row"><strong>Muthawwif (المطوّف):</strong> ${esc(idCard.guideName || "-")} (${esc(idCard.guidePhone || "-")})</div>
+      <div class="row"><strong>Catatan Medis:</strong> ${esc(idCard.medicalNote || "-")}</div>
+      <div class="qr">${qrHtml}<div style="font-size:10px;color:#555;margin-top:4px;">Scan QR untuk hubungi Muthawwif via WhatsApp</div></div>
     </div>
   </div>
   <div class="cut">Gunting mengikuti garis batas &amp; laminating untuk kalung jamaah lansia</div>

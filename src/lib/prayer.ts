@@ -350,9 +350,19 @@ export function computeQiblaInfo(lat: number, lng: number): {
   cardinal: string;
   distanceKm: number;
 } {
-  const coordinates = new Coordinates(lat, lng);
-  const bearing = Qibla(coordinates);
-  const distanceMeters = haversineDistanceMeters(lat, lng, 21.4225, 39.8262);
+  const safeLat = Number.isFinite(lat) ? lat : 21.4225;
+  const safeLng = Number.isFinite(lng) ? lng : 39.8262;
+  const coordinates = new Coordinates(safeLat, safeLng);
+  const rawBearing = Qibla(coordinates);
+  const bearing = Number.isFinite(rawBearing)
+    ? ((rawBearing % 360) + 360) % 360
+    : 0;
+  const distanceMeters = haversineDistanceMeters(
+    safeLat,
+    safeLng,
+    21.4225,
+    39.8262
+  );
   const directions = [
     "Utara",
     "Timur Laut",

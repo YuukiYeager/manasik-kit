@@ -423,7 +423,7 @@ export default function HomePage() {
                 <span>Cek Daerah Lain</span>
               </Link>
               <Link
-                href="/tools?tab=suar&battery=1"
+                href="/tools?tab=suar"
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-black/35 border border-white/20 text-[#e5c774] hover:bg-black/50"
               >
                 <BatteryCharging className="w-3.5 h-3.5" />

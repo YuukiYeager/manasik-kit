@@ -37,29 +37,41 @@ export default function KiblatPage() {
   useEffect(() => {
     if (!sensorActive) return;
 
-    const handleOrientation = (event: DeviceOrientationEvent) => {
-      const ev = event as DeviceOrientationEventWithWebkit;
-      let compassHeading: number | null = null;
-      if (typeof ev.webkitCompassHeading === "number") {
-        compassHeading = ev.webkitCompassHeading;
-      } else if (typeof event.alpha === "number") {
-        compassHeading = (360 - event.alpha) % 360;
-      }
-      if (compassHeading !== null && Number.isFinite(compassHeading)) {
-        setHeading(Math.round(compassHeading));
+    let gotAbsoluteEvent = false;
+
+    const handleAbsolute = (event: DeviceOrientationEvent) => {
+      if (typeof event.alpha === "number" && Number.isFinite(event.alpha)) {
+        gotAbsoluteEvent = true;
+        setHeading(Math.round((360 - event.alpha) % 360));
       }
     };
 
-    window.addEventListener(
-      "deviceorientationabsolute",
-      handleOrientation,
-      true
-    );
+    const handleOrientation = (event: DeviceOrientationEvent) => {
+      const ev = event as DeviceOrientationEventWithWebkit;
+      if (
+        typeof ev.webkitCompassHeading === "number" &&
+        Number.isFinite(ev.webkitCompassHeading)
+      ) {
+        setHeading(Math.round(ev.webkitCompassHeading));
+        return;
+      }
+      // Avoid jitter on Android when deviceorientationabsolute already supplies true north
+      if (gotAbsoluteEvent) return;
+      if (
+        event.absolute &&
+        typeof event.alpha === "number" &&
+        Number.isFinite(event.alpha)
+      ) {
+        setHeading(Math.round((360 - event.alpha) % 360));
+      }
+    };
+
+    window.addEventListener("deviceorientationabsolute", handleAbsolute, true);
     window.addEventListener("deviceorientation", handleOrientation, true);
     return () => {
       window.removeEventListener(
         "deviceorientationabsolute",
-        handleOrientation,
+        handleAbsolute,
         true
       );
       window.removeEventListener("deviceorientation", handleOrientation, true);
@@ -67,6 +79,12 @@ export default function KiblatPage() {
   }, [sensorActive]);
 
   const enableCompass = async () => {
+    if (typeof window === "undefined" || typeof DeviceOrientationEvent === "undefined") {
+      setCompassNote(
+        "Perangkat ini tidak memiliki sensor kompas. Gunakan slider manual di bawah untuk mencocokkan arah utara."
+      );
+      return;
+    }
     const devOrient = DeviceOrientationEvent as unknown as {
       requestPermission?: () => Promise<"granted" | "denied">;
     };

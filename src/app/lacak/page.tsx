@@ -164,6 +164,8 @@ function LacakContent() {
         type: "success",
         message: `Terhubung ke Rombongan ${baseProfile.groupCode}! Cukup tulis nama Anda lalu tekan SOS jika butuh bantuan.`,
       });
+      // Strip QR query params after saving so refreshing doesn't overwrite later edits
+      window.history.replaceState({}, "", "/lacak");
     }
 
     setProfile(baseProfile);
