@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   Building2,
@@ -71,7 +72,8 @@ async function compressImageToDataUrl(file: File): Promise<string> {
   });
 }
 
-export default function LacakPage() {
+function LacakContent() {
+  const searchParams = useSearchParams();
   const [profile, setProfile] = useState<PilgrimProfile>({
     id: "",
     name: "",
@@ -101,19 +103,64 @@ export default function LacakPage() {
 
   const autoSyncTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Load saved profile from localStorage
+  // Load saved profile from localStorage + support QR Code Join URL parameters
   useEffect(() => {
+    let baseProfile: PilgrimProfile = {
+      id: `j-${Math.random().toString(36).slice(2, 10)}`,
+      name: "",
+      groupCode: "KLOTER-12",
+      kloter: "",
+      phone: "",
+      hotel: "",
+    };
     try {
       const saved = localStorage.getItem("manasik_pilgrim_profile");
       if (saved) {
-        setProfile((prev) => ({ ...prev, ...JSON.parse(saved) }));
-      } else {
-        const randId = `j-${Math.random().toString(36).slice(2, 10)}`;
-        setProfile((prev) => ({ ...prev, id: randId }));
+        baseProfile = { ...baseProfile, ...JSON.parse(saved) };
       }
     } catch {
       // ignore
     }
+
+    const qrGroup = searchParams.get("group");
+    const qrHotel = searchParams.get("hotel");
+    const qrHotelMadinah = searchParams.get("hotelMadinah");
+    const qrGuide = searchParams.get("guide");
+    const qrGuidePhone = searchParams.get("guidePhone");
+
+    if (qrGroup || qrHotel) {
+      baseProfile = {
+        ...baseProfile,
+        groupCode: (qrGroup || baseProfile.groupCode).toUpperCase(),
+        hotel: qrHotel || baseProfile.hotel,
+      };
+      try {
+        localStorage.setItem("manasik_pilgrim_profile", JSON.stringify(baseProfile));
+        // Also prefill ID Card with group hotel & Muthawwif info
+        const prevCard = JSON.parse(localStorage.getItem("manasik_id_card") || "{}");
+        localStorage.setItem(
+          "manasik_id_card",
+          JSON.stringify({
+            ...prevCard,
+            kloter: baseProfile.groupCode,
+            hotelMakkah: qrHotel || prevCard.hotelMakkah || "",
+            hotelMadinah: qrHotelMadinah || prevCard.hotelMadinah || "",
+            guideName: qrGuide || prevCard.guideName || "",
+            guidePhone: qrGuidePhone || prevCard.guidePhone || "",
+          })
+        );
+      } catch {
+        // ignore
+      }
+      setFeedback({
+        type: "success",
+        message: `Berhasil terhubung via QR ke Rombongan ${baseProfile.groupCode}${
+          baseProfile.hotel ? ` (${baseProfile.hotel})` : ""
+        }! Data Hotel & Muthawwif juga otomatis disimpan ke Kartu ID Digital Anda.`,
+      });
+    }
+
+    setProfile(baseProfile);
 
     // Battery API (optional)
     const nav = navigator as Navigator & {
@@ -133,7 +180,7 @@ export default function LacakPage() {
         if (d?.meetingPoint) setMeetingPoint(d.meetingPoint);
       })
       .catch(() => {});
-  }, []);
+  }, [searchParams]);
 
   const updateProfileField = <K extends keyof PilgrimProfile>(
     key: K,
@@ -806,5 +853,19 @@ export default function LacakPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LacakPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-8 text-center text-sm text-[#52635c]">
+          Memuat halaman pelacakan jamaah...
+        </div>
+      }
+    >
+      <LacakContent />
+    </Suspense>
   );
 }

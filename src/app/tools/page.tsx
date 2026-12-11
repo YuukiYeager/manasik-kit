@@ -3,16 +3,29 @@
 import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
+  Bell,
+  Camera,
   CheckSquare,
   CreditCard,
+  DoorOpen,
+  Droplets,
+  ExternalLink,
+  LocateFixed,
   Maximize2,
   PhoneCall,
   Plus,
+  RotateCcw,
+  ThermometerSun,
+  Trash2,
   Wallet,
+  Wind,
   Wrench,
   X,
 } from "lucide-react";
+import QrCodeBox from "@/components/QrCodeBox";
 import { PACKING_CHECKLIST } from "@/data/manasik";
+import { PRESET_CITIES } from "@/lib/prayer";
+import { useAutoLocation } from "@/lib/useAutoLocation";
 
 interface IdCardData {
   fullName: string;
@@ -23,6 +36,26 @@ interface IdCardData {
   guideName: string;
   guidePhone: string;
   medicalNote: string;
+}
+
+interface SavedSpot {
+  id: string;
+  kind: "Pintu Masjid" | "Rak Sandal" | "Parkir Bus" | "Kamar / Hotel";
+  label: string;
+  note: string;
+  lat: number | null;
+  lng: number | null;
+  photoDataUrl: string | null;
+  savedAt: string;
+}
+
+interface WeatherData {
+  temp: number;
+  feelsLike: number;
+  humidity: number;
+  windSpeed: number;
+  condition: string;
+  advisory: { level: "safe" | "caution" | "extreme"; label: string; tip: string };
 }
 
 const DEFAULT_ID_CARD: IdCardData = {
@@ -43,17 +76,66 @@ const SAUDI_HOTLINES = [
   { label: "Hotline KJRI Jeddah (WNI / Jamaah)", number: "+966126676020" },
 ];
 
+async function compressPhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 560 / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return reject(new Error("Canvas error"));
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.6));
+      };
+      img.onerror = reject;
+      img.src = String(reader.result);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 function ToolsContent() {
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab");
 
-  const [tab, setTab] = useState<"idcard" | "kurs" | "checklist">(
-    initialTab === "kurs"
-      ? "kurs"
-      : initialTab === "checklist"
-        ? "checklist"
-        : "idcard"
+  const [tab, setTab] = useState<
+    "pintu" | "cuaca" | "idcard" | "kurs" | "checklist"
+  >(
+    initialTab === "pintu" ||
+      initialTab === "cuaca" ||
+      initialTab === "idcard" ||
+      initialTab === "kurs" ||
+      initialTab === "checklist"
+      ? initialTab
+      : "idcard"
   );
+
+  // Ingat Pintu / Bus state
+  const [spots, setSpots] = useState<SavedSpot[]>([]);
+  const [spotKind, setSpotKind] = useState<SavedSpot["kind"]>("Pintu Masjid");
+  const [spotLabel, setSpotLabel] = useState("");
+  const [spotNote, setSpotNote] = useState("");
+  const [spotPhoto, setSpotPhoto] = useState<string | null>(null);
+  const [spotCoords, setSpotCoords] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
+  const [spotMsg, setSpotMsg] = useState("");
+
+  // Weather & Hydration state
+  const { location: autoLoc } = useAutoLocation();
+  const [weatherTarget, setWeatherTarget] = useState<
+    "auto" | "makkah" | "madinah"
+  >("auto");
+  const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [waterCups, setWaterCups] = useState<number>(0);
+  const [waterReminderMins, setWaterReminderMins] = useState<number>(0);
+  const [waterBanner, setWaterBanner] = useState<string>("");
 
   // ID Card state
   const [idCard, setIdCard] = useState<IdCardData>(DEFAULT_ID_CARD);
@@ -82,6 +164,13 @@ function ToolsContent() {
       if (savedChecks) setCheckedIds(JSON.parse(savedChecks));
       const savedCustom = localStorage.getItem("manasik_packing_custom");
       if (savedCustom) setCustomItems(JSON.parse(savedCustom));
+      const savedSpots = localStorage.getItem("manasik_saved_spots_v1");
+      if (savedSpots) setSpots(JSON.parse(savedSpots));
+      const savedWater = localStorage.getItem("manasik_water_today");
+      if (savedWater) {
+        const parsed = JSON.parse(savedWater) as { date: string; cups: number };
+        if (parsed.date === new Date().toDateString()) setWaterCups(parsed.cups);
+      }
       const savedRate = localStorage.getItem("manasik_sar_rate");
       if (savedRate) {
         const r = Number(savedRate);
@@ -94,6 +183,121 @@ function ToolsContent() {
       // ignore
     }
   }, []);
+
+  // Load weather for chosen target
+  const activeWeatherCoords =
+    weatherTarget === "makkah"
+      ? { lat: PRESET_CITIES[0].lat, lng: PRESET_CITIES[0].lng, name: "Makkah" }
+      : weatherTarget === "madinah"
+        ? {
+            lat: PRESET_CITIES[1].lat,
+            lng: PRESET_CITIES[1].lng,
+            name: "Madinah",
+          }
+        : { lat: autoLoc.lat, lng: autoLoc.lng, name: autoLoc.name };
+
+  useEffect(() => {
+    let active = true;
+    fetch(
+      `/api/weather?lat=${activeWeatherCoords.lat}&lng=${activeWeatherCoords.lng}`
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && d) setWeather(d);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [activeWeatherCoords.lat, activeWeatherCoords.lng]);
+
+  // Hydration reminder interval
+  useEffect(() => {
+    if (waterReminderMins <= 0) return;
+    const id = setInterval(() => {
+      const msg =
+        "Waktunya minum air Zamzam / air putih (±250ml) agar tubuh tetap segar & terhindar dari dehidrasi!";
+      setWaterBanner(msg);
+      if (
+        typeof Notification !== "undefined" &&
+        Notification.permission === "granted"
+      ) {
+        new Notification("Pengingat Minum Air — Manasik Kit", {
+          body: msg,
+          icon: "/icon.svg",
+        });
+      }
+    }, waterReminderMins * 60 * 1000);
+    return () => clearInterval(id);
+  }, [waterReminderMins]);
+
+  const updateWaterCups = (nextCups: number) => {
+    const safe = Math.max(0, Math.min(20, nextCups));
+    setWaterCups(safe);
+    try {
+      localStorage.setItem(
+        "manasik_water_today",
+        JSON.stringify({ date: new Date().toDateString(), cups: safe })
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const captureSpotGps = () => {
+    if (!navigator.geolocation) {
+      setSpotMsg("Browser tidak mendukung GPS.");
+      return;
+    }
+    setSpotMsg("Mengambil titik GPS pintu/parkir...");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setSpotCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setSpotMsg(
+          `Titik GPS terekam (${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}).`
+        );
+      },
+      () => setSpotMsg("GPS tidak diizinkan; Anda tetap bisa simpan nomor & foto."),
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const saveSpot = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!spotLabel.trim()) return;
+    const item: SavedSpot = {
+      id: `spot-${Date.now()}`,
+      kind: spotKind,
+      label: spotLabel.trim(),
+      note: spotNote.trim(),
+      lat: spotCoords?.lat ?? null,
+      lng: spotCoords?.lng ?? null,
+      photoDataUrl: spotPhoto,
+      savedAt: new Date().toLocaleString("id-ID"),
+    };
+    const next = [item, ...spots].slice(0, 12);
+    setSpots(next);
+    setSpotLabel("");
+    setSpotNote("");
+    setSpotPhoto(null);
+    setSpotCoords(null);
+    setSpotMsg("Penanda lokasi berhasil disimpan di HP Anda!");
+    try {
+      localStorage.setItem("manasik_saved_spots_v1", JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const deleteSpot = (id: string) => {
+    const next = spots.filter((s) => s.id !== id);
+    setSpots(next);
+    try {
+      localStorage.setItem("manasik_saved_spots_v1", JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
 
   const updateIdCard = <K extends keyof IdCardData>(
     key: K,
@@ -179,25 +383,39 @@ function ToolsContent() {
     visibleChecklist.filter((i) => checkedIds.includes(i.id)).length +
     customItems.filter((i) => checkedIds.includes(i.id)).length;
 
+  const targetCups = weather && weather.temp >= 38 ? 12 : 8;
+  const guideWaDigits = idCard.guidePhone.replace(/[^0-9]/g, "");
+  const idCardQrValue = guideWaDigits
+    ? `https://wa.me/${guideWaDigits}?text=${encodeURIComponent(
+        `Assalamu'alaikum, saya menemukan jamaah Indonesia: ${
+          idCard.fullName || "Jamaah"
+        } (${idCard.kloter}). Hotel Makkah: ${idCard.hotelMakkah}.`
+      )}`
+    : `JAMAAH INDONESIA: ${idCard.fullName || "-"} | ${idCard.kloter} | Hotel: ${
+        idCard.hotelMakkah
+      } | Guide: ${idCard.guideName} (${idCard.guidePhone})`;
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
           <Wrench className="w-6 h-6 text-[#0b4f3a]" />
-          Alat Bantu Jamaah
+          Alat Bantu Lengkap Jamaah
         </h1>
         <p className="text-sm text-[#52635c]">
-          Kartu Identitas Darurat Bilingual (ID + Arab), Konverter Riyal Saudi,
-          dan Checklist Perlengkapan Haji &amp; Umroh.
+          Ingat Pintu &amp; Bus, Cuaca &amp; Pengingat Minum, Kartu ID + QR
+          Darurat, Konverter Riyal, dan Checklist Bawaan.
         </p>
       </div>
 
-      {/* Tabs */}
-      <div className="grid grid-cols-3 gap-2 bg-white p-1.5 rounded-2xl border border-[#e5e0d5]">
+      {/* 5 Clean Tool Tabs */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-white p-1.5 rounded-2xl border border-[#e5e0d5]">
         {[
-          { id: "idcard", label: "Kartu ID & Darurat", icon: CreditCard },
-          { id: "kurs", label: "Kurs SAR ↔ IDR", icon: Wallet },
-          { id: "checklist", label: "Checklist Bawaan", icon: CheckSquare },
+          { id: "pintu", label: "Ingat Pintu/Bus", icon: DoorOpen },
+          { id: "cuaca", label: "Cuaca & Minum", icon: ThermometerSun },
+          { id: "idcard", label: "Kartu ID & QR", icon: CreditCard },
+          { id: "kurs", label: "Kurs Riyal", icon: Wallet },
+          { id: "checklist", label: "Checklist", icon: CheckSquare },
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -205,28 +423,389 @@ function ToolsContent() {
               key={item.id}
               type="button"
               onClick={() =>
-                setTab(item.id as "idcard" | "kurs" | "checklist")
+                setTab(
+                  item.id as
+                    | "pintu"
+                    | "cuaca"
+                    | "idcard"
+                    | "kurs"
+                    | "checklist"
+                )
               }
-              className={`py-2.5 px-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
                 tab === item.id
                   ? "bg-[#0b4f3a] text-white"
                   : "text-[#52635c] hover:bg-[#faf8f3]"
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0 hidden sm:block" />
+              <Icon className="w-3.5 h-3.5 shrink-0" />
               <span>{item.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* TAB 1: DIGITAL EMERGENCY ID CARD */}
+      {/* TAB 1: INGAT PINTU, RAK SANDAL & PARKIR BUS */}
+      {tab === "pintu" ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={saveSpot}
+            className="lg:col-span-5 bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-4"
+          >
+            <div>
+              <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                <DoorOpen className="w-5 h-5 text-[#0b4f3a]" />
+                Catat Pintu Masuk / Sandal / Bus
+              </h2>
+              <p className="text-xs text-[#52635c] mt-0.5">
+                Simpan sebelum masuk masjid atau turun dari bus agar tidak lupa
+                saat keluar.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  "Pintu Masjid",
+                  "Rak Sandal",
+                  "Parkir Bus",
+                  "Kamar / Hotel",
+                ] as SavedSpot["kind"][]
+              ).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setSpotKind(k)}
+                  className={`py-2 px-3 rounded-xl text-xs font-bold border cursor-pointer ${
+                    spotKind === k
+                      ? "bg-[#0b4f3a] text-white border-[#0b4f3a]"
+                      : "bg-[#faf8f3] text-[#17231e] border-[#e5e0d5]"
+                  }`}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+
+            <input
+              type="text"
+              required
+              value={spotLabel}
+              onChange={(e) => setSpotLabel(e.target.value)}
+              placeholder="Contoh: Pintu King Fahd 79 / Bus No. 04 / Rak Sandal 12B"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-sm"
+            />
+
+            <input
+              type="text"
+              value={spotNote}
+              onChange={(e) => setSpotNote(e.target.value)}
+              placeholder="Patokan tambahan (mis. dekat menara jam / tiang hijau)"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-sm"
+            />
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={captureSpotGps}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[#0b4f3a] text-xs font-bold cursor-pointer"
+              >
+                <LocateFixed className="w-4 h-4" />
+                {spotCoords ? "GPS Terekam ✓" : "Rekam GPS"}
+              </button>
+
+              <label className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#f6ecd2] text-[#7a5811] text-xs font-bold cursor-pointer">
+                <Camera className="w-4 h-4" />
+                <span>{spotPhoto ? "Foto Siap ✓" : "Foto Papan"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (f) {
+                      try {
+                        setSpotPhoto(await compressPhoto(f));
+                      } catch {}
+                    }
+                  }}
+                />
+              </label>
+            </div>
+
+            {spotPhoto ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={spotPhoto}
+                alt="Preview papan pintu"
+                className="w-full h-36 object-cover rounded-xl border border-[#e5e0d5]"
+              />
+            ) : null}
+
+            <button
+              type="submit"
+              className="w-full py-3 rounded-xl bg-[#0b4f3a] hover:bg-[#0f6b4e] text-white font-bold text-sm cursor-pointer"
+            >
+              Simpan Penanda Sekarang
+            </button>
+
+            {spotMsg ? (
+              <p className="text-xs font-semibold text-[#0b4f3a]">{spotMsg}</p>
+            ) : null}
+          </form>
+
+          <div className="lg:col-span-7 space-y-3">
+            <h3 className="font-bold text-base text-[#17231e]">
+              Penanda Tersimpan di HP Anda ({spots.length})
+            </h3>
+            {spots.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-[#e5e0d5] p-8 text-center text-sm text-[#52635c]">
+                Belum ada pintu, rak sandal, atau parkir bus yang disimpan.
+                Simpan dari formulir di samping sebelum masuk masjid!
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {spots.map((s) => (
+                  <div
+                    key={s.id}
+                    className="bg-white rounded-2xl border border-[#e5e0d5] p-4 space-y-2.5 flex flex-col justify-between"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#0b4f3a] border border-emerald-200">
+                          {s.kind}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => deleteSpot(s.id)}
+                          className="p-1 text-[#52635c] hover:text-red-600 cursor-pointer"
+                          aria-label="Hapus penanda"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <h4 className="font-bold text-base text-[#17231e]">
+                        {s.label}
+                      </h4>
+                      {s.note ? (
+                        <p className="text-xs text-[#52635c]">{s.note}</p>
+                      ) : null}
+                      <p className="text-[11px] text-[#8a6518]">
+                        Disimpan: {s.savedAt}
+                      </p>
+                      {s.photoDataUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={s.photoDataUrl}
+                          alt={s.label}
+                          className="w-full h-36 object-cover rounded-xl border border-[#e5e0d5] mt-1"
+                        />
+                      ) : null}
+                    </div>
+
+                    {s.lat !== null && s.lng !== null ? (
+                      <a
+                        href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#0b4f3a] text-white text-xs font-bold"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        Arahkan Kembali ke Titik Ini
+                      </a>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* TAB 2: CUACA PANAS & PENGINGAT MINUM AIR */}
+      {tab === "cuaca" ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-6 bg-white rounded-3xl border border-[#e5e0d5] p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                <ThermometerSun className="w-5 h-5 text-[#c89b3c]" />
+                Cuaca Live &amp; Waspada Heatstroke
+              </h2>
+              <div className="inline-flex rounded-xl bg-[#faf8f3] border border-[#e5e0d5] p-0.5">
+                {[
+                  { id: "auto", label: "Lokasi Saya" },
+                  { id: "makkah", label: "Makkah" },
+                  { id: "madinah", label: "Madinah" },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() =>
+                      setWeatherTarget(opt.id as "auto" | "makkah" | "madinah")
+                    }
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                      weatherTarget === opt.id
+                        ? "bg-[#0b4f3a] text-white"
+                        : "text-[#52635c]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {weather ? (
+              <>
+                <div className="flex items-center justify-between bg-[#faf8f3] rounded-2xl p-5 border border-[#f0ece3]">
+                  <div>
+                    <p className="text-xs font-bold text-[#8a6518]">
+                      {activeWeatherCoords.name}
+                    </p>
+                    <p className="text-4xl font-extrabold text-[#17231e] mt-1">
+                      {weather.temp}°C
+                    </p>
+                    <p className="text-xs text-[#52635c] mt-0.5">
+                      {weather.condition} • Terasa {weather.feelsLike}°C
+                    </p>
+                  </div>
+                  <div className="text-xs text-[#52635c] space-y-2 text-right">
+                    <p className="flex items-center justify-end gap-1.5">
+                      <Droplets className="w-4 h-4 text-sky-600" />
+                      Kelembapan <strong>{weather.humidity}%</strong>
+                    </p>
+                    <p className="flex items-center justify-end gap-1.5">
+                      <Wind className="w-4 h-4 text-emerald-700" />
+                      Angin <strong>{weather.windSpeed} km/j</strong>
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  className={`rounded-2xl p-4 border text-sm ${
+                    weather.advisory.level === "extreme"
+                      ? "bg-red-50 border-red-300 text-red-950"
+                      : weather.advisory.level === "caution"
+                        ? "bg-amber-50 border-amber-300 text-amber-950"
+                        : "bg-emerald-50 border-emerald-200 text-emerald-950"
+                  }`}
+                >
+                  <p className="font-bold">{weather.advisory.label}</p>
+                  <p className="text-xs mt-1 leading-relaxed">
+                    {weather.advisory.tip}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-[#52635c]">Memuat cuaca live...</p>
+            )}
+          </div>
+
+          {/* Hydration Tracker & Reminder */}
+          <div className="lg:col-span-6 bg-white rounded-3xl border border-[#e5e0d5] p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+                  <Droplets className="w-5 h-5 text-sky-600" />
+                  Pelacak &amp; Pengingat Minum Air
+                </h2>
+                <p className="text-xs text-[#52635c]">
+                  Target harian: <strong>{targetCups} gelas</strong> (
+                  {targetCups * 250} ml) agar terhindar dari dehidrasi di Tanah
+                  Suci.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => updateWaterCups(0)}
+                className="p-2 rounded-xl bg-[#faf8f3] border border-[#e5e0d5] text-[#52635c] cursor-pointer"
+                aria-label="Reset gelas"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+            </div>
+
+            {waterBanner ? (
+              <div className="bg-sky-50 border border-sky-300 text-sky-950 p-3.5 rounded-xl text-xs font-semibold flex items-center justify-between gap-2">
+                <span>{waterBanner}</span>
+                <button
+                  type="button"
+                  onClick={() => setWaterBanner("")}
+                  className="underline font-bold cursor-pointer"
+                >
+                  OK
+                </button>
+              </div>
+            ) : null}
+
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between">
+                <span className="text-3xl font-extrabold text-sky-700 font-mono">
+                  {waterCups} / {targetCups} gelas
+                </span>
+                <span className="text-xs font-bold text-[#52635c]">
+                  {waterCups * 250} ml
+                </span>
+              </div>
+              <div className="w-full h-3.5 rounded-full bg-sky-100 overflow-hidden">
+                <div
+                  className="h-full bg-sky-600 transition-all"
+                  style={{
+                    width: `${Math.min(100, Math.round((waterCups / targetCups) * 100))}%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => updateWaterCups(waterCups + 1)}
+                className="flex-1 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm cursor-pointer"
+              >
+                +1 Gelas Air / Zamzam (250ml)
+              </button>
+              <button
+                type="button"
+                onClick={() => updateWaterCups(waterCups - 1)}
+                className="px-4 py-3 rounded-xl border border-[#e5e0d5] text-sm font-bold cursor-pointer"
+              >
+                -1
+              </button>
+            </div>
+
+            <div className="pt-2 border-t border-[#f0ece3] flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#52635c] flex items-center gap-1.5">
+                <Bell className="w-4 h-4 text-[#0b4f3a]" />
+                Pengingat Minum Berkala:
+              </span>
+              <select
+                value={waterReminderMins}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  setWaterReminderMins(val);
+                  if (val > 0 && typeof Notification !== "undefined" && Notification.permission === "default") {
+                    void Notification.requestPermission();
+                  }
+                }}
+                className="px-3 py-1.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs font-bold"
+              >
+                <option value={0}>Nonaktif</option>
+                <option value={30}>Setiap 30 menit (Panas Ekstrem)</option>
+                <option value={60}>Setiap 60 menit</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* TAB 3: DIGITAL EMERGENCY ID CARD + QR CODE */}
       {tab === "idcard" ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Preview Card */}
           <div className="lg:col-span-6 space-y-4">
             <div className="haramain-pattern rounded-3xl p-6 text-white border border-[#d4af57]/50 shadow-lg space-y-4">
-              <div className="flex items-start justify-between gap-2 border-b border-white/15 pb-3">
+              <div className="flex items-start justify-between gap-3 border-b border-white/15 pb-3">
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#e5c774]">
                     KARTU DARURAT JAMAAH INDONESIA
@@ -239,9 +818,9 @@ function ToolsContent() {
                     {idCard.passportNo ? `• Paspor: ${idCard.passportNo}` : ""}
                   </p>
                 </div>
-                <span className="px-2.5 py-1 rounded-lg bg-white/15 text-xs font-bold">
-                  🇮🇩 ID
-                </span>
+                <div className="bg-white p-1.5 rounded-xl shrink-0">
+                  <QrCodeBox value={idCardQrValue} size={78} />
+                </div>
               </div>
 
               <div className="bg-white/10 rounded-2xl p-3.5 text-right space-y-1">
@@ -249,8 +828,8 @@ function ToolsContent() {
                   أَنَا حَاجّ / مُعْتَمِر مِنْ إِنْدُونِيسْيَا. إِذَا كُنْتُ تَائِهًا، يُرْجَى مُسَاعَدَتِي لِلِاتِّصَالِ بِمُطَوِّفِي
                 </p>
                 <p className="text-[11px] text-emerald-100/90 text-left">
-                  (Saya jamaah Haji/Umroh dari Indonesia. Jika saya tersesat,
-                  mohon bantu hubungi pembimbing saya.)
+                  (Scan QR di kanan atas untuk langsung menghubungi Muthawwif via
+                  WhatsApp jika jamaah tersesat.)
                 </p>
               </div>
 
@@ -259,7 +838,9 @@ function ToolsContent() {
                   <span className="text-[#e5c774] font-bold block">
                     Hotel Makkah / فندق مكة
                   </span>
-                  <span className="font-semibold">{idCard.hotelMakkah || "-"}</span>
+                  <span className="font-semibold">
+                    {idCard.hotelMakkah || "-"}
+                  </span>
                 </div>
                 <div className="bg-white/10 rounded-xl p-3">
                   <span className="text-[#e5c774] font-bold block">
@@ -296,11 +877,10 @@ function ToolsContent() {
                 className="w-full py-2.5 rounded-xl bg-[#e5c774] text-[#17231e] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Maximize2 className="w-4 h-4" />
-                Tampilkan Layar Penuh (Untuk Petugas/Askar)
+                Tampilkan Layar Penuh + QR (Untuk Petugas/Askar)
               </button>
             </div>
 
-            {/* Emergency Hotlines */}
             <div className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-3">
               <h3 className="font-bold text-sm text-[#17231e] flex items-center gap-2">
                 <PhoneCall className="w-4 h-4 text-red-600" />
@@ -325,7 +905,6 @@ function ToolsContent() {
             </div>
           </div>
 
-          {/* Edit Form */}
           <div className="lg:col-span-6 bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-3.5">
             <h3 className="font-bold text-base text-[#17231e]">
               Isi Data Kartu Identitas Anda
@@ -373,7 +952,7 @@ function ToolsContent() {
         </div>
       ) : null}
 
-      {/* TAB 2: SAR <-> IDR CURRENCY CONVERTER */}
+      {/* TAB 4: SAR <-> IDR CURRENCY CONVERTER */}
       {tab === "kurs" ? (
         <div className="max-w-2xl bg-white rounded-3xl border border-[#e5e0d5] p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -453,7 +1032,7 @@ function ToolsContent() {
         </div>
       ) : null}
 
-      {/* TAB 3: PACKING CHECKLIST */}
+      {/* TAB 5: PACKING CHECKLIST */}
       {tab === "checklist" ? (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-[#e5e0d5] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -489,7 +1068,6 @@ function ToolsContent() {
             </div>
           </div>
 
-          {/* Add Custom Item */}
           <form onSubmit={addCustomItem} className="flex gap-2">
             <input
               type="text"
@@ -569,7 +1147,7 @@ function ToolsContent() {
         </div>
       ) : null}
 
-      {/* Fullscreen ID Card Modal */}
+      {/* Fullscreen ID Card Modal with Scannable QR */}
       {showCardFullscreen ? (
         <div
           className="fixed inset-0 z-50 bg-[#0b4f3a] text-white p-6 flex flex-col items-center justify-center overflow-y-auto"
@@ -594,6 +1172,13 @@ function ToolsContent() {
             <h2 className="text-3xl font-extrabold">
               {idCard.fullName || "Jamaah Indonesia"}
             </h2>
+            <div className="flex justify-center">
+              <QrCodeBox
+                value={idCardQrValue}
+                size={165}
+                label="Scan QR untuk hubungi Muthawwif"
+              />
+            </div>
             <div className="bg-white/10 rounded-2xl p-5 text-left space-y-2 text-base">
               <p>
                 <strong>Kloter / Group:</strong> {idCard.kloter || "-"}

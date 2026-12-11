@@ -10,20 +10,26 @@ import {
   Clock,
   Compass,
   CreditCard,
+  DoorOpen,
+  Globe2,
   Languages,
+  LocateFixed,
   MapPin,
+  Megaphone,
   Radio,
   RotateCw,
   ShieldAlert,
   Sparkles,
+  ThermometerSun,
   Wallet,
 } from "lucide-react";
 import {
-  PRESET_CITIES,
   computePrayerSchedule,
   formatCountdown,
   formatHijriDate,
 } from "@/lib/prayer";
+import { useAutoLocation } from "@/lib/useAutoLocation";
+import type { GroupAnnouncement } from "@/lib/announcements-store";
 
 const TOOL_GROUPS = [
   {
@@ -41,23 +47,39 @@ const TOOL_GROUPS = [
       {
         href: "/admin",
         title: "Dashboard Admin / Muthawwif",
-        desc: "Peta live seluruh rombongan, alarm SOS, info gedung & lantai, rute Google Maps, dan atur titik kumpul.",
+        desc: "Peta live rombongan, alarm suara SOS, deteksi baterai/offline, QR gabung rombongan & papan pengumuman.",
         icon: ShieldAlert,
         accent: "bg-amber-50 text-amber-800 border-amber-200",
         tag: "Admin",
+      },
+      {
+        href: "/tools?tab=pintu",
+        title: "Ingat Pintu, Sandal & Parkir Bus",
+        desc: "Simpan 1-ketuk nomor pintu masuk masjid, rak sandal, atau bus rombongan + foto & arah kembali.",
+        icon: DoorOpen,
+        accent: "bg-emerald-50 text-emerald-800 border-emerald-200",
+        tag: "Baru",
       },
     ],
   },
   {
     title: "Ibadah & Panduan Manasik",
-    subtitle: "Tuntunan lengkap selama di Makkah & Madinah",
+    subtitle: "Tuntunan lengkap selama di Makkah, Madinah & kota asal",
     items: [
       {
         href: "/sholat",
-        title: "Jadwal Sholat & Pengingat",
-        desc: "Waktu sholat Makkah, Madinah, atau GPS lokal lengkap dengan hitung mundur & alarm pengingat.",
+        title: "Jadwal Sholat Otomatis",
+        desc: "Otomatis tahu posisi Anda tanpa pilih kota manual, lengkap hitung mundur & alarm pengingat.",
         icon: Clock,
         accent: "bg-emerald-50 text-emerald-800 border-emerald-200",
+      },
+      {
+        href: "/cek-daerah",
+        title: "Cek Daerah & Kota Lain",
+        desc: "Cari jadwal sholat 7 hari ke depan, arah kiblat, dan cuaca live kota mana pun di Saudi & Indonesia.",
+        icon: Globe2,
+        accent: "bg-sky-50 text-sky-800 border-sky-200",
+        tag: "Baru",
       },
       {
         href: "/kiblat",
@@ -68,8 +90,8 @@ const TOOL_GROUPS = [
       },
       {
         href: "/manasik",
-        title: "Panduan Manasik & Doa",
-        desc: "Alur Umroh & Haji langkah demi langkah, larangan ihram, serta kumpulan doa Arab, Latin & Audio.",
+        title: "Manasik, Miqat, Dam & Doa",
+        desc: "Alur Umroh & Haji, panduan 5 titik Miqat, kalkulator Dam/Fidyah, dan kumpulan doa + audio.",
         icon: BookOpen,
         accent: "bg-emerald-50 text-emerald-800 border-emerald-200",
       },
@@ -83,15 +105,16 @@ const TOOL_GROUPS = [
     ],
   },
   {
-    title: "Komunikasi, Ziarah & Alat Bantu",
+    title: "Komunikasi, Ziarah & Kesehatan",
     subtitle: "Mempermudah aktivitas sehari-hari di Tanah Suci",
     items: [
       {
         href: "/terjemahan",
-        title: "Terjemahan ID ↔ Arab + Audio",
-        desc: "Terjemahkan kalimat langsung + Buku Frasa Cepat siap pakai dengan suara Arab & layar penuh.",
+        title: "Terjemahan & Suara ID ↔ Arab",
+        desc: "Bicara Bahasa Indonesia (mikrofon) langsung terjemah ke suara Arab + Buku Frasa offline.",
         icon: Languages,
         accent: "bg-sky-50 text-sky-800 border-sky-200",
+        tag: "Voice",
       },
       {
         href: "/destinasi",
@@ -101,9 +124,17 @@ const TOOL_GROUPS = [
         accent: "bg-emerald-50 text-emerald-800 border-emerald-200",
       },
       {
+        href: "/tools?tab=cuaca",
+        title: "Cuaca Panas & Pengingat Minum",
+        desc: "Pantau suhu live Makkah/Madinah, peringatan Heatstroke & pengingat minum air Zamzam berkala.",
+        icon: ThermometerSun,
+        accent: "bg-orange-50 text-orange-800 border-orange-200",
+        tag: "Baru",
+      },
+      {
         href: "/tools?tab=idcard",
-        title: "Kartu ID Digital & Darurat",
-        desc: "Kartu identitas bilingual Indonesia–Arab (Hotel, Kloter, WA Muthawwif) + hotline darurat Saudi.",
+        title: "Kartu ID Digital, QR & Darurat",
+        desc: "Kartu identitas bilingual Indonesia–Arab dengan QR Code + hotline darurat Arab Saudi.",
         icon: CreditCard,
         accent: "bg-rose-50 text-rose-800 border-rose-200",
       },
@@ -126,9 +157,15 @@ const TOOL_GROUPS = [
 ];
 
 export default function HomePage() {
-  const [cityId, setCityId] = useState("makkah");
+  const { location, refreshGps } = useAutoLocation();
   const [now, setNow] = useState<Date | null>(null);
   const [sosCount, setSosCount] = useState<number>(0);
+  const [announcements, setAnnouncements] = useState<GroupAnnouncement[]>([]);
+  const [weather, setWeather] = useState<{
+    temp: number;
+    condition: string;
+    advisory: { level: string; label: string };
+  } | null>(null);
 
   useEffect(() => {
     setNow(new Date());
@@ -138,14 +175,21 @@ export default function HomePage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/tracking")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data?.pilgrims) return;
-        const count = data.pilgrims.filter(
-          (p: { status: string }) => p.status === "sos"
-        ).length;
-        setSosCount(count);
+    Promise.all([
+      fetch("/api/tracking").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/announcements").then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([trackData, annData]) => {
+        if (!active) return;
+        if (trackData?.pilgrims) {
+          setSosCount(
+            trackData.pilgrims.filter((p: { status: string }) => p.status === "sos")
+              .length
+          );
+        }
+        if (annData?.announcements) {
+          setAnnouncements(annData.announcements.slice(0, 2));
+        }
       })
       .catch(() => {});
     return () => {
@@ -153,68 +197,103 @@ export default function HomePage() {
     };
   }, []);
 
-  const city =
-    PRESET_CITIES.find((c) => c.id === cityId) ?? PRESET_CITIES[0];
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/weather?lat=${location.lat}&lng=${location.lng}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (active && d) setWeather(d);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [location.lat, location.lng]);
 
   const schedule = now
-    ? computePrayerSchedule(city.lat, city.lng, now, city.timeZone, city.method)
+    ? computePrayerSchedule(
+        location.lat,
+        location.lng,
+        now,
+        location.timeZone,
+        location.method
+      )
     : null;
 
-  const hijriDate = now ? formatHijriDate(now, city.timeZone) : "Memuat...";
-  const cityTime = now
-    ? new Intl.DateTimeFormat("id-ID", {
+  const hijriDate = now ? formatHijriDate(now, location.timeZone) : "Memuat...";
+  let cityTime = "--:--:--";
+  if (now) {
+    try {
+      cityTime = new Intl.DateTimeFormat("id-ID", {
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
         hour12: false,
-        timeZone: city.timeZone,
-      }).format(now)
-    : "--:--:--";
+        timeZone: location.timeZone,
+      }).format(now);
+    } catch {
+      cityTime = now.toLocaleTimeString("id-ID");
+    }
+  }
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
+      {/* Hero Banner with Auto-Detected Location */}
       <section className="haramain-pattern rounded-3xl p-6 sm:p-8 text-white shadow-lg border border-[#d4af57]/30 relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 relative z-10">
           <div className="space-y-3 max-w-xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-[#e5c774]/40 text-xs font-medium text-[#f6ecd2]">
-              <Sparkles className="w-3.5 h-3.5 text-[#e5c774]" />
-              <span>{hijriDate}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-[#e5c774]/40 text-xs font-medium text-[#f6ecd2]">
+                <Sparkles className="w-3.5 h-3.5 text-[#e5c774]" />
+                <span>{hijriDate}</span>
+              </span>
+              {weather ? (
+                <Link
+                  href="/tools?tab=cuaca"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold text-white hover:bg-white/25"
+                >
+                  <ThermometerSun className="w-3.5 h-3.5 text-[#e5c774]" />
+                  <span>
+                    {weather.temp}°C • {weather.condition}
+                  </span>
+                </Link>
+              ) : null}
             </div>
+
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">
-              Assalamu&apos;alaikum, Selamat Menunaikan Ibadah di Tanah Suci
+              Assalamu&apos;alaikum, Selamat Menunaikan Ibadah
             </h1>
             <p className="text-sm sm:text-base text-emerald-100/90 leading-relaxed">
-              Semua panduan ibadah, arah kiblat, terjemahan Arab, destinasi
-              ziarah, dan pelacakan jamaah darurat dalam satu genggaman.
+              Lokasi Anda terdeteksi otomatis di{" "}
+              <strong className="text-[#e5c774]">{location.name}</strong>. Semua
+              panduan ibadah, pelacakan jamaah, terjemahan suara Arab, dan alat
+              bantu siap dipakai kapan saja.
             </p>
+
             <div className="flex flex-wrap gap-2 pt-1">
-              {PRESET_CITIES.slice(0, 3).map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => setCityId(preset.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
-                    city.id === preset.id
-                      ? "bg-[#e5c774] text-[#17231e]"
-                      : "bg-white/10 text-emerald-100 hover:bg-white/20"
-                  }`}
-                >
-                  {preset.id === "makkah"
-                    ? "Makkah"
-                    : preset.id === "madinah"
-                      ? "Madinah"
-                      : "Jeddah"}
-                </button>
-              ))}
+              <button
+                type="button"
+                onClick={() => void refreshGps()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#e5c774] text-[#17231e] hover:bg-[#edd48c] cursor-pointer"
+              >
+                <LocateFixed className="w-3.5 h-3.5" />
+                <span>Perbarui Lokasi GPS</span>
+              </button>
+              <Link
+                href="/cek-daerah"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white/15 text-white hover:bg-white/25"
+              >
+                <Globe2 className="w-3.5 h-3.5" />
+                <span>Cek Daerah Lain</span>
+              </Link>
             </div>
           </div>
 
           {/* Live Next Prayer Card */}
-          <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-5 min-w-[260px] space-y-3">
-            <div className="flex items-center justify-between text-xs text-emerald-100/80">
-              <span>{city.name}</span>
-              <span className="font-mono font-semibold text-white">
+          <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-5 min-w-[270px] space-y-3">
+            <div className="flex items-center justify-between gap-2 text-xs text-emerald-100/85">
+              <span className="truncate font-semibold">{location.name}</span>
+              <span className="font-mono font-semibold text-white shrink-0">
                 {cityTime}
               </span>
             </div>
@@ -222,7 +301,7 @@ export default function HomePage() {
             {schedule?.nextPrayer ? (
               <div>
                 <p className="text-xs uppercase tracking-wider text-[#e5c774] font-semibold">
-                  Sholat Berikutnya
+                  Sholat Berikutnya (Otomatis)
                 </p>
                 <div className="flex items-baseline justify-between gap-3 mt-1">
                   <span className="text-2xl font-bold">
@@ -249,12 +328,56 @@ export default function HomePage() {
               href="/sholat"
               className="inline-flex items-center justify-center gap-2 w-full py-2 px-3 rounded-xl bg-white text-[#0b4f3a] font-semibold text-xs hover:bg-emerald-50 transition-colors"
             >
-              <span>Lihat Jadwal Lengkap &amp; Pengingat</span>
+              <span>Jadwal Lengkap &amp; Pengingat</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </div>
       </section>
+
+      {/* Group Announcements & Daily Schedule Board from Admin */}
+      {announcements.length > 0 ? (
+        <section className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+              <Megaphone className="w-5 h-5 text-[#c89b3c]" />
+              Pengumuman &amp; Jadwal Harian Rombongan
+            </h2>
+            <Link
+              href="/lacak"
+              className="text-xs font-bold text-[#0b4f3a] hover:underline"
+            >
+              Lihat Titik Kumpul →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {announcements.map((ann) => (
+              <div
+                key={ann.id}
+                className={`rounded-xl p-4 border space-y-1 ${
+                  ann.priority === "penting"
+                    ? "bg-amber-50/80 border-amber-300"
+                    : "bg-[#faf8f3] border-[#e5e0d5]"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-sm text-[#17231e]">
+                    {ann.title}
+                  </span>
+                  {ann.scheduleTime ? (
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#e5e0d5] text-[#0b4f3a] shrink-0">
+                      {ann.scheduleTime}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="text-xs sm:text-sm text-[#52635c] leading-relaxed">
+                  {ann.message}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {/* Emergency Lost Pilgrim / SOS Quick Banner */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -299,8 +422,8 @@ export default function HomePage() {
                 ) : null}
               </div>
               <p className="text-xs sm:text-sm text-[#52635c] mt-0.5">
-                Pantau peta live rombongan, lihat lantai/gedung jamaah &amp; atur
-                titik kumpul.
+                Pantau peta live, alarm suara SOS, QR gabung rombongan &amp;
+                kirim pengumuman.
               </p>
             </div>
           </div>

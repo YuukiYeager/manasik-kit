@@ -7,15 +7,20 @@ import {
   Bookmark,
   BookOpen,
   CheckCircle2,
+  ExternalLink,
+  MapPin,
   RotateCcw,
   RotateCw,
+  Scale,
   Search,
   Volume2,
 } from "lucide-react";
 import {
+  DAM_FIDYAH_CASES,
   DOA_LIST,
   IHRAM_PROHIBITIONS,
   MANASIK_STEPS,
+  MIQAT_LOCATIONS,
   TAWAF_ROUND_PROMPTS,
 } from "@/data/manasik";
 
@@ -32,12 +37,14 @@ function ManasikContent() {
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab");
 
-  const [tab, setTab] = useState<"panduan" | "counter" | "doa">(
+  const [tab, setTab] = useState<"panduan" | "counter" | "doa" | "miqat">(
     initialTab === "counter"
       ? "counter"
       : initialTab === "doa"
         ? "doa"
-        : "panduan"
+        : initialTab === "miqat"
+          ? "miqat"
+          : "panduan"
   );
   const [ritualType, setRitualType] = useState<"umroh" | "haji">("umroh");
   const [completedSteps, setCompletedSteps] = useState<string[]>([]);
@@ -169,17 +176,18 @@ function ManasikContent() {
       </div>
 
       {/* Main Tabs */}
-      <div className="grid grid-cols-3 gap-2 bg-white p-1.5 rounded-2xl border border-[#e5e0d5]">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-white p-1.5 rounded-2xl border border-[#e5e0d5]">
         {[
           { id: "panduan", label: "Panduan Manasik" },
           { id: "counter", label: "Counter Tawaf & Sa'i" },
           { id: "doa", label: "Doa & Dzikir" },
+          { id: "miqat", label: "Miqat & Dam/Fidyah" },
         ].map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() =>
-              setTab(item.id as "panduan" | "counter" | "doa")
+              setTab(item.id as "panduan" | "counter" | "doa" | "miqat")
             }
             className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
               tab === item.id
@@ -538,6 +546,100 @@ function ManasikContent() {
               );
             })}
           </div>
+        </div>
+      ) : null}
+
+      {/* TAB 4: MIQAT & DAM / FIDYAH */}
+      {tab === "miqat" ? (
+        <div className="space-y-6">
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#17231e] flex items-center gap-2">
+                <MapPin className="w-5 h-5 text-[#0b4f3a]" />
+                Panduan 5 Titik Miqat Makani &amp; Tan&apos;im
+              </h2>
+              <p className="text-xs sm:text-sm text-[#52635c]">
+                Batas tempat wajib mulai berniat Ihram Haji/Umroh sebelum masuk
+                Tanah Haram Makkah.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {MIQAT_LOCATIONS.map((m) => (
+                <div
+                  key={m.id}
+                  className="bg-white rounded-2xl border border-[#e5e0d5] p-5 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-bold text-base text-[#17231e]">
+                        {m.name}
+                      </h3>
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#0b4f3a] border border-emerald-200 shrink-0">
+                        {m.distanceToMakkahKm} km
+                      </span>
+                    </div>
+                    <p className="font-arabic text-lg text-right text-[#0b4f3a]">
+                      {m.arabicName}
+                    </p>
+                    <p className="text-xs font-bold text-[#8a6518]">
+                      Untuk: {m.usedBy}
+                    </p>
+                    <p className="text-xs sm:text-sm text-[#52635c] leading-relaxed">
+                      {m.note}
+                    </p>
+                  </div>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${m.lat},${m.lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#faf8f3] border border-[#e5e0d5] hover:border-[#0b4f3a] text-xs font-bold text-[#0b4f3a]"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Lihat Lokasi di Google Maps
+                  </a>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#17231e] flex items-center gap-2">
+                <Scale className="w-5 h-5 text-[#c89b3c]" />
+                Panduan &amp; Kalkulator Dam / Fidyah
+              </h2>
+              <p className="text-xs sm:text-sm text-[#52635c]">
+                Ringkasan ketentuan Dam &amp; Fidyah agar jamaah tenang dan
+                tahu langkah penyempurnaan ibadah bila terjadi pelanggaran ihram.
+              </p>
+            </div>
+            <div className="space-y-4">
+              {DAM_FIDYAH_CASES.map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-white rounded-2xl border border-[#e5e0d5] p-5 space-y-2.5"
+                >
+                  <span className="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#f6ecd2] text-[#7a5811]">
+                    {item.category}
+                  </span>
+                  <h3 className="font-bold text-base text-[#17231e]">
+                    {item.title}
+                  </h3>
+                  <p className="text-sm font-bold text-[#0b4f3a]">
+                    Ketentuan: {item.penaltySummary}
+                  </p>
+                  <ul className="list-disc pl-5 space-y-1 text-xs sm:text-sm text-[#17231e]">
+                    {item.options.map((opt, idx) => (
+                      <li key={idx}>{opt}</li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-[#52635c] bg-[#faf8f3] border border-[#f0ece3] p-3 rounded-xl">
+                    <strong>Catatan:</strong> {item.note}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
       ) : null}
     </div>

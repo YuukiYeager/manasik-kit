@@ -3,17 +3,30 @@
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, Compass, LocateFixed, RotateCw } from "lucide-react";
 import { PRESET_CITIES, computeQiblaInfo } from "@/lib/prayer";
+import { useAutoLocation } from "@/lib/useAutoLocation";
 
 interface DeviceOrientationEventWithWebkit extends DeviceOrientationEvent {
   webkitCompassHeading?: number;
 }
 
 export default function KiblatPage() {
+  const { location: autoLoc } = useAutoLocation();
   const [coords, setCoords] = useState<{ lat: number; lng: number; label: string }>({
     lat: PRESET_CITIES[3].lat,
     lng: PRESET_CITIES[3].lng,
-    label: "Jakarta (Default — tekan Ambil GPS)",
+    label: "Mendeteksi lokasi otomatis...",
   });
+  const [manualOverride, setManualOverride] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!manualOverride) {
+      setCoords({
+        lat: autoLoc.lat,
+        lng: autoLoc.lng,
+        label: `${autoLoc.name} (Otomatis)`,
+      });
+    }
+  }, [autoLoc.lat, autoLoc.lng, autoLoc.name, manualOverride]);
   const [heading, setHeading] = useState<number>(0);
   const [sensorActive, setSensorActive] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string>(
@@ -145,9 +158,10 @@ export default function KiblatPage() {
           <button
             key={city.id}
             type="button"
-            onClick={() =>
-              setCoords({ lat: city.lat, lng: city.lng, label: city.name })
-            }
+            onClick={() => {
+              setManualOverride(true);
+              setCoords({ lat: city.lat, lng: city.lng, label: city.name });
+            }}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
               coords.label === city.name
                 ? "bg-[#0b4f3a] text-white border-[#0b4f3a]"

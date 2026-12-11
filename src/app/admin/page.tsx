@@ -1,26 +1,36 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   AlertTriangle,
+  BatteryLow,
   Battery,
   Building2,
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   Layers,
   Lock,
   LogOut,
   MapPin,
+  Megaphone,
   MessageCircle,
   Navigation,
+  QrCode,
   RefreshCw,
   Search,
   ShieldAlert,
   Trash2,
   Users,
+  Volume2,
+  VolumeX,
+  WifiOff,
 } from "lucide-react";
-import type { MeetingPoint, PilgrimLocation, TrackingSnapshot } from "@/types/tracking";
+import QrCodeBox from "@/components/QrCodeBox";
+import type { PilgrimLocation, TrackingSnapshot } from "@/types/tracking";
+import type { GroupAnnouncement } from "@/lib/announcements-store";
 
 const AdminTrackingMap = dynamic(
   () => import("@/components/AdminTrackingMap"),
@@ -64,8 +74,44 @@ const MEETING_PRESETS = [
   },
 ];
 
+function playSosAlarm() {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
+    const ctx = new AudioCtx();
+    [880, 660, 880, 660].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      const start = ctx.currentTime + i * 0.22;
+      gain.gain.setValueAtTime(0.01, start);
+      gain.gain.exponentialRampToValueAtTime(0.25, start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.01, start + 0.2);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.21);
+    });
+  } catch {
+    // Web Audio blocked
+  }
+}
+
+function getMinutesSince(iso: string): number {
+  return Math.max(
+    0,
+    Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
+  );
+}
+
 function timeAgo(iso: string): string {
-  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  const diffSec = Math.max(
+    0,
+    Math.floor((Date.now() - new Date(iso).getTime()) / 1000)
+  );
   if (diffSec < 60) return `${diffSec} dtk lalu`;
   const mins = Math.floor(diffSec / 60);
   if (mins < 60) return `${mins} mnt lalu`;
@@ -81,15 +127,46 @@ export default function AdminPage() {
   const [authLoading, setAuthLoading] = useState<boolean>(false);
 
   const [snapshot, setSnapshot] = useState<TrackingSnapshot | null>(null);
+  const [announcements, setAnnouncements] = useState<GroupAnnouncement[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<"all" | "sos" | "normal">("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "sos" | "warn" | "normal"
+  >("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [photoModal, setPhotoModal] = useState<{ name: string; src: string } | null>(null);
-  const [meetingFormOpen, setMeetingFormOpen] = useState<boolean>(false);
+  const [photoModal, setPhotoModal] = useState<{
+    name: string;
+    src: string;
+  } | null>(null);
+
+  // Admin Alarm Audio
+  const [alarmEnabled, setAlarmEnabled] = useState<boolean>(true);
+  const seenSosIdsRef = useRef<Set<string>>(new Set());
+  const firstLoadRef = useRef<boolean>(true);
+
+  // Admin panels
+  const [activePanel, setActivePanel] = useState<
+    "none" | "meeting" | "qr" | "announcements"
+  >("none");
   const [meetingMsg, setMeetingMsg] = useState<string>("");
 
-  // Restore session PIN if previously unlocked in this browser tab
+  // QR Group Join builder
+  const [qrGroup, setQrGroup] = useState("KLOTER-12");
+  const [qrHotelMakkah, setQrHotelMakkah] = useState("Pullman Zamzam Makkah");
+  const [qrHotelMadinah, setQrHotelMadinah] = useState(
+    "Anwar Al Madinah Mövenpick"
+  );
+  const [qrGuideName, setQrGuideName] = useState("Ust. Pembimbing");
+  const [qrGuidePhone, setQrGuidePhone] = useState("+6281200000000");
+  const [qrCopied, setQrCopied] = useState(false);
+
+  // Announcement form
+  const [annTitle, setAnnTitle] = useState("");
+  const [annTime, setAnnTime] = useState("");
+  const [annMessage, setAnnMessage] = useState("");
+  const [annPriority, setAnnPriority] = useState<"normal" | "penting">("penting");
+  const [annStatus, setAnnStatus] = useState("");
+
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem("manasik_admin_pin");
@@ -105,15 +182,43 @@ export default function AdminPage() {
   const fetchSnapshot = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/tracking", { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as TrackingSnapshot;
+      const [trackRes, annRes] = await Promise.all([
+        fetch("/api/tracking", { cache: "no-store" }),
+        fetch("/api/announcements", { cache: "no-store" }),
+      ]);
+
+      if (trackRes.ok) {
+        const data = (await trackRes.json()) as TrackingSnapshot;
         setSnapshot(data);
+
+        // Trigger SOS audio alarm for newly detected SOS pilgrims
+        const currentSos = data.pilgrims.filter((p) => p.status === "sos");
+        let hasNewSos = false;
+        for (const p of currentSos) {
+          const key = `${p.id}:${p.sosTriggeredAt || p.updatedAt}`;
+          if (!seenSosIdsRef.current.has(key)) {
+            seenSosIdsRef.current.add(key);
+            if (!firstLoadRef.current) hasNewSos = true;
+          }
+        }
+        firstLoadRef.current = false;
+
+        if (hasNewSos && alarmEnabled) {
+          playSosAlarm();
+          if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+            navigator.vibrate([250, 120, 250]);
+          }
+        }
+      }
+
+      if (annRes.ok) {
+        const annData = await annRes.json();
+        setAnnouncements(annData.announcements || []);
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [alarmEnabled]);
 
   useEffect(() => {
     if (!authenticated) return;
@@ -189,7 +294,7 @@ export default function AdminPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...preset,
-        groupCode: "KLOTER-12",
+        groupCode: qrGroup || "KLOTER-12",
         adminPin,
       }),
     });
@@ -200,6 +305,57 @@ export default function AdminPage() {
       setMeetingMsg("Gagal menyimpan titik kumpul.");
     }
   };
+
+  const handleCreateAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAnnStatus("Mengirim pengumuman...");
+    const res = await fetch("/api/announcements", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        adminPin,
+        groupCode: qrGroup || "KLOTER-12",
+        title: annTitle,
+        scheduleTime: annTime,
+        message: annMessage,
+        priority: annPriority,
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setAnnouncements(data.announcements || []);
+      setAnnTitle("");
+      setAnnTime("");
+      setAnnMessage("");
+      setAnnStatus("Pengumuman berhasil dikirim ke semua jamaah!");
+    } else {
+      setAnnStatus("Gagal mengirim pengumuman.");
+    }
+  };
+
+  const handleDeleteAnnouncement = async (id: string) => {
+    const res = await fetch("/api/announcements", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ adminPin, id }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setAnnouncements(data.announcements || []);
+    }
+  };
+
+  const origin =
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "https://manasik-kit.vercel.app";
+  const qrJoinUrl = `${origin}/lacak?group=${encodeURIComponent(
+    qrGroup
+  )}&hotel=${encodeURIComponent(qrHotelMakkah)}&hotelMadinah=${encodeURIComponent(
+    qrHotelMadinah
+  )}&guide=${encodeURIComponent(qrGuideName)}&guidePhone=${encodeURIComponent(
+    qrGuidePhone
+  )}`;
 
   if (!authenticated) {
     return (
@@ -213,8 +369,8 @@ export default function AdminPage() {
               Login Admin / Muthawwif
             </h1>
             <p className="text-sm text-[#52635c]">
-              Masukkan PIN Admin untuk memantau peta live rombongan &amp; sinyal
-              SOS jamaah tersesat.
+              Masukkan PIN Admin untuk memantau peta live rombongan, alarm SOS,
+              QR rombongan &amp; papan pengumuman.
             </p>
           </div>
 
@@ -266,8 +422,17 @@ export default function AdminPage() {
   const pilgrims = snapshot?.pilgrims ?? [];
   const sosPilgrims = pilgrims.filter((p) => p.status === "sos");
 
+  const isLowBattery = (p: PilgrimLocation) =>
+    typeof p.batteryLevel === "number" && p.batteryLevel < 20;
+  const isStaleSignal = (p: PilgrimLocation) => getMinutesSince(p.updatedAt) >= 30;
+  const warnPilgrims = pilgrims.filter(
+    (p) => isLowBattery(p) || isStaleSignal(p)
+  );
+
   const filteredPilgrims = pilgrims.filter((p) => {
     if (statusFilter === "sos" && p.status !== "sos") return false;
+    if (statusFilter === "warn" && !(isLowBattery(p) || isStaleSignal(p)))
+      return false;
     if (statusFilter === "normal" && p.status === "sos") return false;
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
@@ -290,16 +455,37 @@ export default function AdminPage() {
             Dashboard Admin / Muthawwif
           </h1>
           <p className="text-sm text-[#52635c]">
-            Pantau posisi GPS, gedung, lantai, dan sinyal SOS seluruh jamaah secara
-            real-time (auto-refresh 10 detik).
+            Pantau GPS, gedung, lantai, baterai, sinyal offline &amp; alarm SOS
+            secara real-time.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => {
+              const next = !alarmEnabled;
+              setAlarmEnabled(next);
+              if (next) playSosAlarm();
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+              alarmEnabled
+                ? "bg-amber-50 text-amber-900 border-amber-300"
+                : "bg-white text-[#52635c] border-[#e5e0d5]"
+            }`}
+          >
+            {alarmEnabled ? (
+              <Volume2 className="w-4 h-4 text-amber-700" />
+            ) : (
+              <VolumeX className="w-4 h-4" />
+            )}
+            <span>Alarm SOS: {alarmEnabled ? "ON" : "OFF"}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => void fetchSnapshot()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#e5e0d5] text-sm font-semibold hover:border-[#0b4f3a] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#e5e0d5] text-xs font-bold hover:border-[#0b4f3a] cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
@@ -307,23 +493,244 @@ export default function AdminPage() {
 
           <button
             type="button"
-            onClick={() => setMeetingFormOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0b4f3a] text-white text-sm font-semibold hover:bg-[#0f6b4e] cursor-pointer"
-          >
-            <MapPin className="w-4 h-4" />
-            <span>Atur Titik Kumpul</span>
-          </button>
-
-          <button
-            type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 text-sm font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-bold cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             <span>Keluar</span>
           </button>
         </div>
       </div>
+
+      {/* Admin Action Toolbar */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: "meeting", label: "Atur Titik Kumpul", icon: MapPin },
+          { id: "qr", label: "QR Gabung Rombongan", icon: QrCode },
+          { id: "announcements", label: "Kirim Pengumuman & Jadwal", icon: Megaphone },
+        ].map((btn) => {
+          const Icon = btn.icon;
+          const active = activePanel === btn.id;
+          return (
+            <button
+              key={btn.id}
+              type="button"
+              onClick={() =>
+                setActivePanel(
+                  active
+                    ? "none"
+                    : (btn.id as "meeting" | "qr" | "announcements")
+                )
+              }
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-colors cursor-pointer ${
+                active
+                  ? "bg-[#0b4f3a] text-white border-[#0b4f3a]"
+                  : "bg-white text-[#17231e] border-[#e5e0d5] hover:border-[#0b4f3a]"
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{btn.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* PANEL: MEETING POINT */}
+      {activePanel === "meeting" ? (
+        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5 space-y-3">
+          <h3 className="font-bold text-sm text-blue-950">
+            Pilih Titik Kumpul Rombongan (Langsung Tampil di HP Jamaah)
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {MEETING_PRESETS.map((preset) => (
+              <button
+                key={preset.title}
+                type="button"
+                onClick={() => void applyMeetingPreset(preset)}
+                className="text-left p-3.5 rounded-xl bg-white border border-blue-200 hover:border-blue-600 transition-colors cursor-pointer"
+              >
+                <p className="font-bold text-sm text-blue-950">{preset.title}</p>
+                <p className="text-xs text-blue-800 mt-0.5">
+                  {preset.building} • {preset.gateOrLandmark}
+                </p>
+              </button>
+            ))}
+          </div>
+          {meetingMsg ? (
+            <p className="text-xs font-semibold text-blue-900">{meetingMsg}</p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* PANEL: QR CODE GABUNG ROMBONGAN */}
+      {activePanel === "qr" ? (
+        <div className="bg-white border border-[#e5e0d5] rounded-2xl p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+          <div className="md:col-span-7 space-y-3">
+            <h3 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-[#0b4f3a]" />
+              QR Code Gabung Rombongan (Ramah Lansia)
+            </h3>
+            <p className="text-xs text-[#52635c]">
+              Minta jamaah scan QR ini pakai kamera HP — Kode Rombongan, Hotel
+              Makkah/Madinah, dan kontak Muthawwif otomatis terisi di HP mereka!
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                value={qrGroup}
+                onChange={(e) => setQrGroup(e.target.value.toUpperCase())}
+                placeholder="Kode Rombongan (KLOTER-12)"
+                className="px-3 py-2 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs font-mono font-bold"
+              />
+              <input
+                type="text"
+                value={qrHotelMakkah}
+                onChange={(e) => setQrHotelMakkah(e.target.value)}
+                placeholder="Hotel Makkah"
+                className="px-3 py-2 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs"
+              />
+              <input
+                type="text"
+                value={qrHotelMadinah}
+                onChange={(e) => setQrHotelMadinah(e.target.value)}
+                placeholder="Hotel Madinah"
+                className="px-3 py-2 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs"
+              />
+              <input
+                type="text"
+                value={qrGuideName}
+                onChange={(e) => setQrGuideName(e.target.value)}
+                placeholder="Nama Muthawwif"
+                className="px-3 py-2 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs"
+              />
+              <input
+                type="text"
+                value={qrGuidePhone}
+                onChange={(e) => setQrGuidePhone(e.target.value)}
+                placeholder="No. WA Muthawwif"
+                className="sm:col-span-2 px-3 py-2 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(qrJoinUrl).catch(() => {});
+                setQrCopied(true);
+                setTimeout(() => setQrCopied(false), 1800);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0b4f3a] text-white text-xs font-bold cursor-pointer"
+            >
+              {qrCopied ? (
+                <Check className="w-3.5 h-3.5" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+              <span>{qrCopied ? "Link Disalin!" : "Salin Link Gabung (Untuk WA Grup)"}</span>
+            </button>
+          </div>
+
+          <div className="md:col-span-5 flex justify-center">
+            <QrCodeBox
+              value={qrJoinUrl}
+              size={200}
+              label={`Scan untuk gabung ${qrGroup}`}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {/* PANEL: BROADCAST PENGUMUMAN */}
+      {activePanel === "announcements" ? (
+        <div className="bg-white border border-[#e5e0d5] rounded-2xl p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form
+            onSubmit={handleCreateAnnouncement}
+            className="lg:col-span-6 space-y-3"
+          >
+            <h3 className="font-bold text-base text-[#17231e] flex items-center gap-2">
+              <Megaphone className="w-5 h-5 text-[#c89b3c]" />
+              Kirim Pengumuman / Jadwal Harian ke Jamaah
+            </h3>
+            <input
+              type="text"
+              required
+              value={annTitle}
+              onChange={(e) => setAnnTitle(e.target.value)}
+              placeholder="Judul (mis. Kumpul Ziarah Madinah / Bus No. 4)"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-sm"
+            />
+            <div className="grid grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                value={annTime}
+                onChange={(e) => setAnnTime(e.target.value)}
+                placeholder="Jam (mis. 07:00 WAS)"
+                className="px-3.5 py-2 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs"
+              />
+              <select
+                value={annPriority}
+                onChange={(e) =>
+                  setAnnPriority(e.target.value as "normal" | "penting")
+                }
+                className="px-3 py-2 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs font-semibold"
+              >
+                <option value="penting">Prioritas Penting</option>
+                <option value="normal">Info Biasa</option>
+              </select>
+            </div>
+            <textarea
+              rows={3}
+              required
+              value={annMessage}
+              onChange={(e) => setAnnMessage(e.target.value)}
+              placeholder="Isi pengumuman untuk seluruh jamaah..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-sm"
+            />
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-[#0b4f3a] text-white text-sm font-bold cursor-pointer"
+            >
+              Kirim ke Beranda Jamaah
+            </button>
+            {annStatus ? (
+              <p className="text-xs font-semibold text-[#0b4f3a]">{annStatus}</p>
+            ) : null}
+          </form>
+
+          <div className="lg:col-span-6 space-y-2.5">
+            <h4 className="font-bold text-sm text-[#52635c]">
+              Pengumuman Aktif ({announcements.length})
+            </h4>
+            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+              {announcements.map((a) => (
+                <div
+                  key={a.id}
+                  className="p-3 rounded-xl bg-[#faf8f3] border border-[#e5e0d5] flex items-start justify-between gap-2"
+                >
+                  <div>
+                    <p className="font-bold text-xs text-[#17231e]">
+                      {a.title}{" "}
+                      {a.scheduleTime ? (
+                        <span className="text-[#8a6518]">({a.scheduleTime})</span>
+                      ) : null}
+                    </p>
+                    <p className="text-xs text-[#52635c] mt-0.5">{a.message}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteAnnouncement(a.id)}
+                    className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                    aria-label="Hapus pengumuman"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* SOS Urgent Banner */}
       {sosPilgrims.length > 0 ? (
@@ -346,16 +753,25 @@ export default function AdminPage() {
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setStatusFilter("sos");
-              setSelectedId(sosPilgrims[0].id);
-            }}
-            className="px-4 py-2.5 rounded-xl bg-white text-red-700 font-bold text-sm shrink-0 cursor-pointer"
-          >
-            Fokus Peta ke SOS
-          </button>
+          <div className="flex gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => playSosAlarm()}
+              className="px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs cursor-pointer"
+            >
+              Bunyikan Alarm
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter("sos");
+                setSelectedId(sosPilgrims[0].id);
+              }}
+              className="px-4 py-2.5 rounded-xl bg-white text-red-700 font-bold text-sm cursor-pointer"
+            >
+              Fokus Peta ke SOS
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -363,7 +779,7 @@ export default function AdminPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="bg-white rounded-2xl border border-[#e5e0d5] p-4">
           <p className="text-xs font-semibold text-[#52635c] flex items-center gap-1.5">
-            <Users className="w-4 h-4 text-[#0b4f3a]" /> Total Jamaah Terpantau
+            <Users className="w-4 h-4 text-[#0b4f3a]" /> Total Jamaah
           </p>
           <p className="text-2xl font-extrabold text-[#17231e] mt-1">
             {pilgrims.length}
@@ -372,83 +788,31 @@ export default function AdminPage() {
 
         <div className="bg-white rounded-2xl border border-red-200 p-4">
           <p className="text-xs font-semibold text-red-700 flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4" /> Sedang SOS / Tersesat
+            <AlertTriangle className="w-4 h-4" /> Sedang SOS
           </p>
           <p className="text-2xl font-extrabold text-red-600 mt-1">
             {sosPilgrims.length}
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#e5e0d5] p-4">
-          <p className="text-xs font-semibold text-[#52635c] flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-700" /> Status Aman
+        <div className="bg-white rounded-2xl border border-amber-200 p-4">
+          <p className="text-xs font-semibold text-amber-800 flex items-center gap-1.5">
+            <BatteryLow className="w-4 h-4" /> Baterai &lt;20% / Offline &gt;30m
           </p>
-          <p className="text-2xl font-extrabold text-emerald-700 mt-1">
-            {pilgrims.length - sosPilgrims.length}
+          <p className="text-2xl font-extrabold text-amber-700 mt-1">
+            {warnPilgrims.length}
           </p>
         </div>
 
         <div className="bg-white rounded-2xl border border-[#e5e0d5] p-4">
-          <p className="text-xs font-semibold text-[#52635c]">Mode Penyimpanan</p>
+          <p className="text-xs font-semibold text-[#52635c]">Penyimpanan</p>
           <p className="text-sm font-bold text-[#0b4f3a] mt-1.5">
             {snapshot?.storageMode === "redis"
               ? "Cloud Redis (Persisten)"
-              : "Demo In-Memory (Siap ENV Redis)"}
+              : "Mode Demo In-Memory"}
           </p>
         </div>
       </div>
-
-      {snapshot?.storageMode === "memory" ? (
-        <div className="bg-amber-50/90 border border-amber-200 rounded-2xl px-4 py-3 text-xs text-amber-950">
-          <strong>Info Deployment Vercel:</strong> Saat ini tracking berjalan
-          pada mode demo in-memory (siap diuji langsung). Untuk sinkronisasi
-          persisten antar puluhan HP jamaah di produksi Vercel, cukup tambahkan{" "}
-          <code className="font-mono bg-white px-1 rounded">
-            UPSTASH_REDIS_REST_URL
-          </code>{" "}
-          &amp;{" "}
-          <code className="font-mono bg-white px-1 rounded">
-            UPSTASH_REDIS_REST_TOKEN
-          </code>{" "}
-          di Environment Variables Vercel — kode sudah otomatis mendukungnya.
-        </div>
-      ) : null}
-
-      {/* Meeting Point Quick Setter */}
-      {meetingFormOpen ? (
-        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-sm text-blue-950">
-              Pilih Titik Kumpul Rombongan (Langsung Tampil di HP Jamaah)
-            </h3>
-            <button
-              type="button"
-              onClick={() => setMeetingFormOpen(false)}
-              className="text-xs font-bold text-blue-800 underline cursor-pointer"
-            >
-              Tutup
-            </button>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {MEETING_PRESETS.map((preset) => (
-              <button
-                key={preset.title}
-                type="button"
-                onClick={() => void applyMeetingPreset(preset)}
-                className="text-left p-3.5 rounded-xl bg-white border border-blue-200 hover:border-blue-600 transition-colors cursor-pointer"
-              >
-                <p className="font-bold text-sm text-blue-950">{preset.title}</p>
-                <p className="text-xs text-blue-800 mt-0.5">
-                  {preset.building} • {preset.gateOrLandmark}
-                </p>
-              </button>
-            ))}
-          </div>
-          {meetingMsg ? (
-            <p className="text-xs font-semibold text-blue-900">{meetingMsg}</p>
-          ) : null}
-        </div>
-      ) : null}
 
       {/* Live Map */}
       <div className="bg-white rounded-3xl border border-[#e5e0d5] p-4 space-y-3">
@@ -491,10 +855,11 @@ export default function AdminPage() {
             />
           </div>
 
-          <div className="inline-flex rounded-xl bg-white border border-[#e5e0d5] p-1">
+          <div className="inline-flex flex-wrap rounded-xl bg-white border border-[#e5e0d5] p-1">
             {[
               { id: "all", label: `Semua (${pilgrims.length})` },
               { id: "sos", label: `SOS (${sosPilgrims.length})` },
+              { id: "warn", label: `Peringatan (${warnPilgrims.length})` },
               {
                 id: "normal",
                 label: `Aman (${pilgrims.length - sosPilgrims.length})`,
@@ -504,7 +869,7 @@ export default function AdminPage() {
                 key={f.id}
                 type="button"
                 onClick={() =>
-                  setStatusFilter(f.id as "all" | "sos" | "normal")
+                  setStatusFilter(f.id as "all" | "sos" | "warn" | "normal")
                 }
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
                   statusFilter === f.id
@@ -521,6 +886,8 @@ export default function AdminPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredPilgrims.map((p) => {
             const isSos = p.status === "sos";
+            const lowBat = isLowBattery(p);
+            const stale = isStaleSignal(p);
             const isSelected = selectedId === p.id;
             const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
             const waPhone = (p.phone || "").replace(/[^0-9]/g, "");
@@ -545,9 +912,14 @@ export default function AdminPage() {
                       <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#faf8f3] border border-[#e5e0d5]">
                         {p.groupCode}
                       </span>
-                      {p.isDemo ? (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-gray-100 text-gray-600">
-                          Data Demo
+                      {lowBat ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                          <BatteryLow className="w-3 h-3" /> Baterai Kritis
+                        </span>
+                      ) : null}
+                      {stale ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-800">
+                          <WifiOff className="w-3 h-3" /> Sinyal &gt;30m
                         </span>
                       ) : null}
                     </div>
@@ -606,7 +978,6 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* Landmark / Altitude / Battery details */}
                 <div className="space-y-1.5 text-xs text-[#17231e]">
                   {p.gateOrLandmark ? (
                     <p>
@@ -621,7 +992,11 @@ export default function AdminPage() {
                     </p>
                   ) : null}
                   {p.batteryLevel !== null && p.batteryLevel !== undefined ? (
-                    <p className="inline-flex items-center gap-1 text-[#52635c]">
+                    <p
+                      className={`inline-flex items-center gap-1 ${
+                        lowBat ? "text-red-700 font-bold" : "text-[#52635c]"
+                      }`}
+                    >
                       <Battery className="w-3.5 h-3.5" />
                       Baterai HP: <strong>{p.batteryLevel}%</strong>
                     </p>
@@ -653,7 +1028,6 @@ export default function AdminPage() {
                   </div>
                 ) : null}
 
-                {/* Quick Admin Actions */}
                 <div className="flex flex-wrap gap-2 pt-1">
                   <button
                     type="button"

@@ -360,3 +360,135 @@ export const PACKING_CHECKLIST: ChecklistItem[] = [
   { id: "elk-2", label: "Gunting kecil lipat (untuk Tahallul, taruh di bagasi tercatat!)", category: "Elektronik & Bantu", gender: "all" },
   { id: "elk-3", label: "Payung lipat kecil & botol minum isi ulang (untuk air Zamzam)", category: "Elektronik & Bantu", gender: "all" },
 ];
+
+export interface MiqatLocation {
+  id: string;
+  name: string;
+  arabicName: string;
+  distanceToMakkahKm: number;
+  usedBy: string;
+  note: string;
+  lat: number;
+  lng: number;
+}
+
+export const MIQAT_LOCATIONS: MiqatLocation[] = [
+  {
+    id: "bir-ali",
+    name: "Dzulhulaifah (Bir Ali / Abyar Ali)",
+    arabicName: "ذو الحليفة (أبيار علي)",
+    distanceToMakkahKm: 450,
+    usedBy: "Jamaah dari arah Madinah (termasuk Jamaah Indonesia Gelombang 1)",
+    note: "Miqat terjauh dari Makkah (± 11 km dari Masjid Nabawi). Terdapat masjid besar & area mandi ihram lengkap.",
+    lat: 24.4136,
+    lng: 39.5436,
+  },
+  {
+    id: "yalamlam",
+    name: "Yalamlam (As-Sa'diyah)",
+    arabicName: "يلملم (السعدية)",
+    distanceToMakkahKm: 92,
+    usedBy: "Jamaah dari arah Yaman & jalur penerbangan selatan Indonesia/Asia Tenggara",
+    note: "Jika terbang langsung ke Jeddah, pilot biasanya mengumumkan 15–30 menit sebelum sejajar Yalamlam/Qarnul Manazil untuk berniat ihram di pesawat.",
+    lat: 20.517,
+    lng: 39.873,
+  },
+  {
+    id: "qarnul-manazil",
+    name: "Qarnul Manazil (As-Sail Al-Kabir)",
+    arabicName: "قرن المنازل (السيل الكبير)",
+    distanceToMakkahKm: 75,
+    usedBy: "Jamaah dari arah Najd, Riyadh, Taif & sebagian besar penerbangan Indonesia → Jeddah",
+    note: "Salah satu titik sejajar paling umum bagi penerbangan dari Jakarta/Surabaya yang mendarat di Bandara King Abdulaziz Jeddah.",
+    lat: 21.6333,
+    lng: 40.4278,
+  },
+  {
+    id: "juhfah",
+    name: "Al-Juhfah (Rabigh)",
+    arabicName: "الجحفة (رابغ)",
+    distanceToMakkahKm: 183,
+    usedBy: "Jamaah dari arah Syam, Mesir, Maroko & Eropa/Barat",
+    note: "Kini jamaah biasa mengambil ihram dari wilayah Rabigh yang berada tepat sebelum Al-Juhfah.",
+    lat: 22.7072,
+    lng: 39.1467,
+  },
+  {
+    id: "dzat-irq",
+    name: "Dzat Irq",
+    arabicName: "ذات عرق",
+    distanceToMakkahKm: 94,
+    usedBy: "Jamaah dari arah Irak dan wilayah timur laut",
+    note: "Terletak di sebelah timur laut Makkah.",
+    lat: 21.9306,
+    lng: 40.4275,
+  },
+  {
+    id: "tanim",
+    name: "Masjid Aisyah (Tan'im) — Khusus Umroh dari Makkah",
+    arabicName: "التنعيم (مسجد السيدة عائشة)",
+    distanceToMakkahKm: 7.5,
+    usedBy: "Jamaah yang sudah berada di dalam kota Makkah dan ingin melaksanakan Umroh sunnah lagi",
+    note: "Batas Tanah Halal terdekat dari Masjidil Haram.",
+    lat: 21.4694,
+    lng: 39.8005,
+  },
+];
+
+export interface DamCaseItem {
+  id: string;
+  category: "Dam Tamattu'/Qiran" | "Pelanggaran Ringan (Fidyah Adza)" | "Meninggalkan Wajib Haji" | "Pelanggaran Berat";
+  title: string;
+  penaltySummary: string;
+  options: string[];
+  note: string;
+}
+
+export const DAM_FIDYAH_CASES: DamCaseItem[] = [
+  {
+    id: "tamattu",
+    category: "Dam Tamattu'/Qiran",
+    title: "Melaksanakan Haji Tamattu' atau Qiran (Dam Nusuk)",
+    penaltySummary: "Wajib menyembelih 1 ekor kambing (Hadyu) atau 1/7 unta/sapi.",
+    options: [
+      "Utama: Menyembelih 1 ekor kambing/domba melalui saluran resmi (mis. Adahi / bank resmi Saudi).",
+      "Jika benar-benar tidak mampu membeli hewan: Puasa 10 hari (3 hari saat di Tanah Suci pada masa haji + 7 hari setelah pulang ke tanah air).",
+    ],
+    note: "Ini bukan karena dosa/pelanggaran, melainkan bentuk syukur atas kemudahan menggabungkan Umroh dan Haji.",
+  },
+  {
+    id: "fidyah-adza",
+    category: "Pelanggaran Ringan (Fidyah Adza)",
+    title: "Memakai parfum, pakaian berjahit (pria), menutup kepala, memotong kuku/rambut saat Ihram dengan sengaja/uzur",
+    penaltySummary: "Fidyah Takhyir (boleh memilih salah satu dari 3 pilihan).",
+    options: [
+      "Pilihan 1: Berpuasa selama 3 hari.",
+      "Pilihan 2: Memberi makan 6 orang fakir miskin di Tanah Haram (masing-masing ± setengah sha' / ± 1,5 kg makanan pokok atau paket makanan siap santap).",
+      "Pilihan 3: Menyembelih 1 ekor kambing dan dibagikan ke fakir miskin Makkah.",
+    ],
+    note: "Jika dilakukan karena benar-benar LUPA atau tidak tahu hukumnya, mayoritas ulama (pendapat kuat) menyatakan tidak terkena dam — segera lepaskan/hentikan saat ingat.",
+  },
+  {
+    id: "wajib-haji",
+    category: "Meninggalkan Wajib Haji",
+    title: "Melewati Miqat tanpa berniat Ihram, meninggalkan Mabit Muzdalifah/Mina, atau tidak melontar Jumrah tanpa uzur",
+    penaltySummary: "Wajib membayar Dam (menyembelih 1 ekor kambing di Tanah Haram).",
+    options: [
+      "Menyembelih 1 ekor kambing untuk fakir miskin Tanah Haram Makkah.",
+      "Jika tidak mampu: Puasa 10 hari (3 hari di Tanah Suci + 7 hari di tanah air).",
+    ],
+    note: "Ibadah Haji tetap sah selama Rukun Haji (Ihram, Wukuf, Tawaf Ifadhah, Sa'i, Tahallul) terpenuhi, namun wajib disempurnakan dengan Dam ini.",
+  },
+  {
+    id: "berburu",
+    category: "Pelanggaran Berat",
+    title: "Membunuh hewan buruan darat saat Ihram",
+    penaltySummary: "Dam Jaza' — mengganti hewan ternak yang sebanding (atau taksiran makanan/puasa).",
+    options: [
+      "Menyembelih hewan ternak yang sebanding dengan buruan tersebut, ATAU",
+      "Menaksir nilainya untuk dibelikan makanan bagi fakir miskin, ATAU",
+      "Berpuasa 1 hari untuk setiap 1 mud makanan yang ditaksir.",
+    ],
+    note: "Kecuali hewan berbahaya (kalajengking, ular, tikus, anjing galak) yang memang dibolehkan dibunuh.",
+  },
+];

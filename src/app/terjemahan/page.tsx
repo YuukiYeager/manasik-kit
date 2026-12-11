@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   ArrowLeftRight,
   Check,
   Copy,
   Languages,
   Maximize2,
+  Mic,
+  MicOff,
   Search,
   Volume2,
   X,
@@ -31,6 +33,17 @@ function speakText(text: string, lang: "ar-SA" | "id-ID") {
   window.speechSynthesis.speak(utter);
 }
 
+interface SpeechRecognitionInstance {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  start: () => void;
+  stop: () => void;
+  onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: ((ev: { error: string }) => void) | null;
+  onend: (() => void) | null;
+}
+
 export default function TerjemahanPage() {
   const [direction, setDirection] = useState<"id-ar" | "ar-id">("id-ar");
   const [inputText, setInputText] = useState("");
@@ -43,6 +56,11 @@ export default function TerjemahanPage() {
   const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  // Voice-to-Arabic state
+  const [listening, setListening] = useState(false);
+  const [voiceHint, setVoiceHint] = useState("");
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+
   const [category, setCategory] = useState<"Semua" | PhraseCategory>("Semua");
   const [phraseSearch, setPhraseSearch] = useState("");
   const [fullscreenCard, setFullscreenCard] = useState<{
@@ -51,16 +69,19 @@ export default function TerjemahanPage() {
     transliteration?: string | null;
   } | null>(null);
 
-  const handleTranslate = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    if (!inputText.trim()) return;
+  const translateNow = async (
+    textToTranslate: string,
+    dir: "id-ar" | "ar-id",
+    autoSpeak = false
+  ) => {
+    if (!textToTranslate.trim()) return;
     setLoading(true);
     setError("");
     try {
       const res = await fetch("/api/translate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: inputText, direction }),
+        body: JSON.stringify({ text: textToTranslate, direction: dir }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -72,6 +93,9 @@ export default function TerjemahanPage() {
         transliteration: data.transliteration,
         provider: data.provider,
       });
+      if (autoSpeak && data.translatedText) {
+        speakText(data.translatedText, dir === "id-ar" ? "ar-SA" : "id-ID");
+      }
     } catch {
       setError(
         "Koneksi internet bermasalah. Anda tetap bisa memakai Buku Frasa Cepat offline di bawah."
@@ -79,6 +103,65 @@ export default function TerjemahanPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleTranslate = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    await translateNow(inputText, direction, false);
+  };
+
+  const toggleVoiceInput = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecognitionInstance;
+      webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      setVoiceHint(
+        "Browser ini belum mendukung perekam suara (Speech Recognition). Gunakan Chrome di Android/Desktop atau Safari terbaru."
+      );
+      return;
+    }
+
+    setVoiceHint("");
+    setError("");
+    const rec = new SpeechRec();
+    rec.lang = direction === "id-ar" ? "id-ID" : "ar-SA";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+
+    rec.onresult = (ev) => {
+      const transcript = ev.results?.[0]?.[0]?.transcript?.trim() || "";
+      if (transcript) {
+        setInputText(transcript);
+        setVoiceHint(`Terdengar: "${transcript}" — menerjemahkan & membacakan...`);
+        void translateNow(transcript, direction, true);
+      }
+    };
+
+    rec.onerror = (ev) => {
+      setListening(false);
+      setVoiceHint(
+        ev.error === "not-allowed"
+          ? "Izin mikrofon ditolak. Aktifkan izin mikrofon browser Anda."
+          : "Suara tidak terdengar jelas. Silakan coba ketuk mikrofon lagi."
+      );
+    };
+
+    rec.onend = () => {
+      setListening(false);
+    };
+
+    recognitionRef.current = rec;
+    setListening(true);
+    rec.start();
   };
 
   const swapDirection = () => {
@@ -111,16 +194,16 @@ export default function TerjemahanPage() {
       <div>
         <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
           <Languages className="w-6 h-6 text-[#0b4f3a]" />
-          Penerjemah Indonesia ↔ Arab &amp; Buku Frasa
+          Penerjemah Suara &amp; Teks Indonesia ↔ Arab
         </h1>
         <p className="text-sm text-[#52635c]">
-          Terjemahkan kalimat langsung, putar suara Bahasa Arab, atau tampilkan
-          layar penuh untuk ditunjukkan kepada petugas, sopir taksi, maupun
-          pedagang di Arab Saudi.
+          Cukup tekan <strong>Mikrofon</strong> dan berbicara Bahasa Indonesia —
+          otomatis diterjemahkan &amp; dibacakan dalam Bahasa Arab, atau gunakan
+          Buku Frasa Cepat offline.
         </p>
       </div>
 
-      {/* Live Translator Card */}
+      {/* Live Translator + Voice Card */}
       <form
         onSubmit={handleTranslate}
         className="bg-white rounded-3xl border border-[#e5e0d5] p-5 sm:p-6 space-y-4 shadow-xs"
@@ -144,13 +227,44 @@ export default function TerjemahanPage() {
           </span>
         </div>
 
+        {/* Big Elderly-Friendly Voice Button */}
+        <button
+          type="button"
+          onClick={toggleVoiceInput}
+          className={`w-full py-3.5 px-4 rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition-all cursor-pointer ${
+            listening
+              ? "bg-red-600 text-white sos-pulse"
+              : "bg-emerald-50 hover:bg-emerald-100 text-[#0b4f3a] border-2 border-[#0b4f3a]/30"
+          }`}
+        >
+          {listening ? (
+            <>
+              <MicOff className="w-5 h-5" />
+              <span>Mendengarkan... Ketuk untuk Selesai</span>
+            </>
+          ) : (
+            <>
+              <Mic className="w-5 h-5" />
+              <span>
+                Bicara Langsung ({direction === "id-ar" ? "Indonesia → Suara Arab" : "Arab → Indonesia"})
+              </span>
+            </>
+          )}
+        </button>
+
+        {voiceHint ? (
+          <p className="text-xs font-semibold text-[#0b4f3a] bg-[#faf8f3] border border-[#e5e0d5] px-3.5 py-2 rounded-xl">
+            {voiceHint}
+          </p>
+        ) : null}
+
         <textarea
           rows={3}
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           placeholder={
             direction === "id-ar"
-              ? "Ketik kalimat Indonesia... contoh: Tolong antar saya ke Masjidil Haram pintu 79"
+              ? "Atau ketik kalimat Indonesia... contoh: Tolong antar saya ke Masjidil Haram pintu 79"
               : "اكتب النص العربي هنا..."
           }
           className={`w-full p-4 rounded-2xl border border-[#e5e0d5] bg-[#faf8f3] text-base focus:outline-none focus:border-[#0b4f3a] ${
@@ -171,6 +285,7 @@ export default function TerjemahanPage() {
                 onClick={() => {
                   setDirection("id-ar");
                   setInputText(sample);
+                  void translateNow(sample, "id-ar", false);
                 }}
                 className="text-xs px-2.5 py-1 rounded-lg bg-[#faf8f3] border border-[#e5e0d5] text-[#52635c] hover:text-[#0b4f3a] hover:border-[#0b4f3a] cursor-pointer"
               >
@@ -196,7 +311,7 @@ export default function TerjemahanPage() {
 
         {result ? (
           <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-xs font-bold uppercase text-[#0b4f3a]">
                 Hasil Terjemahan ({result.provider})
               </span>
@@ -272,7 +387,8 @@ export default function TerjemahanPage() {
           </h2>
           <p className="text-xs sm:text-sm text-[#52635c]">
             Ketuk tombol <strong>Suara</strong> untuk memutar pelafalan Arab
-            atau <strong>Tunjukkan</strong> agar tulisan tampil besar di layar HP.
+            atau <strong>Tunjukkan</strong> agar tulisan tampil besar di layar
+            HP.
           </p>
         </div>
 

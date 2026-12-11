@@ -7,6 +7,7 @@ import {
   BookOpen,
   Clock,
   Compass,
+  Globe2,
   Home,
   Languages,
   MapPin,
@@ -14,6 +15,7 @@ import {
   Radio,
   ShieldAlert,
   Type,
+  WifiOff,
   Wrench,
   X,
 } from "lucide-react";
@@ -29,6 +31,7 @@ interface NavItem {
 const ALL_NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Beranda", shortLabel: "Beranda", icon: Home },
   { href: "/sholat", label: "Jadwal Sholat", shortLabel: "Sholat", icon: Clock },
+  { href: "/cek-daerah", label: "Cek Daerah Lain", shortLabel: "Daerah", icon: Globe2 },
   { href: "/kiblat", label: "Arah Kiblat", shortLabel: "Kiblat", icon: Compass },
   {
     href: "/lacak",
@@ -72,15 +75,16 @@ const ALL_NAV_ITEMS: NavItem[] = [
 const MOBILE_TABS = [
   ALL_NAV_ITEMS[0], // Beranda
   ALL_NAV_ITEMS[1], // Sholat
-  ALL_NAV_ITEMS[3], // Lacak & SOS
-  ALL_NAV_ITEMS[6], // Arab
-  ALL_NAV_ITEMS[7], // Manasik
+  ALL_NAV_ITEMS[4], // Lacak & SOS
+  ALL_NAV_ITEMS[7], // Arab
+  ALL_NAV_ITEMS[8], // Manasik
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [elderlyMode, setElderlyMode] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
 
   useEffect(() => {
     try {
@@ -90,6 +94,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore storage errors
     }
+
+    // Register Offline PWA Service Worker
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    const syncOnline = () => setIsOffline(!navigator.onLine);
+    syncOnline();
+    window.addEventListener("online", syncOnline);
+    window.addEventListener("offline", syncOnline);
+    return () => {
+      window.removeEventListener("online", syncOnline);
+      window.removeEventListener("offline", syncOnline);
+    };
   }, []);
 
   const toggleElderlyMode = () => {
@@ -289,6 +307,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Page Main Content */}
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-24 lg:pb-10">
+          {isOffline ? (
+            <div className="mb-4 rounded-2xl bg-amber-50 border border-amber-300 px-4 py-2.5 text-xs font-semibold text-amber-950 flex items-center gap-2">
+              <WifiOff className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>
+                Mode Offline Aktif — Jadwal Sholat, Kiblat, Manasik, Counter
+                Tawaf/Sa&apos;i, Doa, Buku Frasa &amp; Kartu ID tetap dapat digunakan.
+              </span>
+            </div>
+          ) : null}
           {children}
         </main>
 
