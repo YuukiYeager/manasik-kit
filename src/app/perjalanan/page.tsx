@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import {
   BookHeart,
   Briefcase,
+  Bus,
   Camera,
   Check,
   Clock,
@@ -14,8 +15,10 @@ import {
   Luggage,
   MessageCircle,
   Pill,
+  Play,
   Plus,
   Send,
+  Square,
   Tag,
   Trash2,
   Users,
@@ -23,7 +26,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { FIRST_AID_MEDICAL_CARDS } from "@/data/haramain";
-import { playSpeech } from "@/lib/audio";
+import { BUS_TRAVEL_PLAYLIST } from "@/data/ibadah";
+import { playSpeech, stopSpeech } from "@/lib/audio";
 import HubSubNav from "@/components/HubSubNav";
 
 interface ExpenseItem {
@@ -144,15 +148,20 @@ function PerjalananContent() {
   const initialTab = searchParams.get("tab");
 
   const [tab, setTab] = useState<
-    "budget" | "bagasi" | "kesehatan" | "jurnal" | "keluarga"
+    "budget" | "bagasi" | "kesehatan" | "jurnal" | "bus" | "keluarga"
   >(
     initialTab === "bagasi" ||
       initialTab === "kesehatan" ||
       initialTab === "jurnal" ||
+      initialTab === "bus" ||
       initialTab === "keluarga"
       ? initialTab
       : "budget"
   );
+  const [playlistActiveIdx, setPlaylistActiveIdx] = useState<number | null>(
+    null
+  );
+  const [busAudioRate, setBusAudioRate] = useState<1 | 0.75>(1);
 
   // 1. Budget, Bargain & Group Split Bill
   const [sarRate, setSarRate] = useState(4300);
@@ -380,6 +389,32 @@ function PerjalananContent() {
           pilgrimSenderName.trim() || "(Nama Anda)"
         } telah tiba kembali dengan selamat di tanah air setelah menunaikan ibadah di Tanah Suci.\n\nTerima kasih atas segala doa dan dukungannya selama perjalanan. Semoga Allah menerima ibadah kita dan menjadikannya Haji/Umroh yang mabrur serta menyegerakan saudara-saudara semua menyusul ke Baitullah. Aamiin.`;
 
+  const playBusPlaylistFrom = (startIdx: number) => {
+    if (startIdx >= BUS_TRAVEL_PLAYLIST.length) {
+      setPlaylistActiveIdx(null);
+      return;
+    }
+    const track = BUS_TRAVEL_PLAYLIST[startIdx];
+    setPlaylistActiveIdx(startIdx);
+    void playSpeech(track.arabic, "ar", {
+      rate: busAudioRate,
+      loop: false,
+      onEnd: () => {
+        setPlaylistActiveIdx((cur) => {
+          if (cur === startIdx) {
+            const nextIdx = startIdx + 1;
+            if (nextIdx < BUS_TRAVEL_PLAYLIST.length) {
+              setTimeout(() => playBusPlaylistFrom(nextIdx), 500);
+              return nextIdx;
+            }
+            return null;
+          }
+          return cur;
+        });
+      },
+    });
+  };
+
   return (
     <div className="space-y-5">
       <HubSubNav group="alat" />
@@ -401,6 +436,7 @@ function PerjalananContent() {
           { id: "bagasi", label: "Oleh-oleh & Bagasi", icon: Luggage },
           { id: "kesehatan", label: "Obat & P3K Arab", icon: HeartPulse },
           { id: "jurnal", label: "Jurnal Ibadah", icon: BookHeart },
+          { id: "bus", label: "Audio Bus & Safar", icon: Bus },
           { id: "keluarga", label: "Kabar Aman & Jam", icon: Clock },
         ].map((item) => {
           const Icon = item.icon;
@@ -415,6 +451,7 @@ function PerjalananContent() {
                     | "bagasi"
                     | "kesehatan"
                     | "jurnal"
+                    | "bus"
                     | "keluarga"
                 )
               }
@@ -1423,6 +1460,103 @@ function PerjalananContent() {
             </div>
           </div>
         </div>
+      ) : null}
+
+      {/* TAB 5: PLAYLIST AUDIO PERJALANAN BUS & DOA SAFAR */}
+      {tab === "bus" ? (
+        <section className="bg-white rounded-3xl border border-[#e5e0d5] p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-lg text-[#17231e] flex items-center gap-2">
+                <Bus className="w-5 h-5 text-[#0b4f3a]" />
+                Playlist Audio Perjalanan Bus &amp; Doa Safar
+              </h2>
+              <p className="text-xs sm:text-sm text-[#52635c]">
+                Cocok diputar otomatis di dalam bus Madinah↔Makkah, menuju
+                Miqat, atau saat perjalanan ziarah.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setBusAudioRate((r) => (r === 1 ? 0.75 : 1))}
+                className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                  busAudioRate === 0.75
+                    ? "bg-[#f6ecd2] border-[#c89b3c] text-[#7a5811]"
+                    : "bg-[#faf8f3] border-[#e5e0d5] text-[#52635c]"
+                }`}
+              >
+                {busAudioRate === 0.75 ? "0.75x Pelan" : "1x Tartil"}
+              </button>
+              {playlistActiveIdx !== null ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeech();
+                    setPlaylistActiveIdx(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold cursor-pointer"
+                >
+                  <Square className="w-3.5 h-3.5 fill-current" />
+                  Hentikan Playlist
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => playBusPlaylistFrom(0)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0b4f3a] hover:bg-[#0f6b4e] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  Putar Semua Beruntun
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {BUS_TRAVEL_PLAYLIST.map((track, idx) => {
+              const active = playlistActiveIdx === idx;
+              return (
+                <div
+                  key={track.id}
+                  className={`p-4 rounded-2xl border space-y-2.5 transition-colors ${
+                    active
+                      ? "bg-emerald-50 border-[#0b4f3a]"
+                      : "bg-[#faf8f3] border-[#e5e0d5]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-sm text-[#17231e]">
+                      {track.title}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (active) {
+                          stopSpeech();
+                          setPlaylistActiveIdx(null);
+                        } else {
+                          playBusPlaylistFrom(idx);
+                        }
+                      }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer shrink-0 ${
+                        active
+                          ? "bg-red-600 text-white"
+                          : "bg-[#0b4f3a] text-white hover:bg-[#0f6b4e]"
+                      }`}
+                    >
+                      {active ? "⏹ Hentikan" : "▶ Putar"}
+                    </button>
+                  </div>
+                  <p className="font-arabic text-xl text-right text-[#17231e]">
+                    {track.arabic}
+                  </p>
+                  <p className="text-xs italic text-[#0b4f3a]">{track.latin}</p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       ) : null}
     </div>
   );

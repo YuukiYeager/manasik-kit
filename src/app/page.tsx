@@ -43,7 +43,8 @@ interface QuickToolItem {
 }
 
 const PINNABLE_TOOLS: QuickToolItem[] = [
-  { id: "dzikir", href: "/ibadah?tab=tasbih", label: "Dzikir Pagi, Petang & Ba'da Sholat", keywords: "dzikir pagi petang setelah sholat tasbih pengingat playlist bus" },
+  { id: "dzikir", href: "/ibadah?tab=tasbih", label: "Dzikir Pagi, Petang & Ba'da Sholat", keywords: "dzikir pagi petang setelah sholat tasbih pengingat" },
+  { id: "bus-safar", href: "/perjalanan?tab=bus", label: "Playlist Audio Bus & Doa Naik Kendaraan", keywords: "bus safar doa naik kendaraan talbiyah makkah madinah perjalanan" },
   { id: "quran", href: "/quran", label: "Al-Qur'an Digital (Rasm Utsmani)", keywords: "quran alquran al-quran utsmani murottal juz surah yasin kahfi mulk khatam" },
   { id: "tawaf", href: "/manasik?tab=counter", label: "Counter Tawaf & Sa'i", keywords: "tawaf sai putaran counter" },
   { id: "kiblat", href: "/kiblat", label: "Kompas Kiblat", keywords: "kiblat kompas kabah arah" },

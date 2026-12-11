@@ -6,12 +6,10 @@ import {
   Award,
   Bell,
   BookOpenCheck,
-  Bus,
   CheckCircle2,
   HeartHandshake,
   MessageCircle,
   Plane,
-  Play,
   Plus,
   Repeat,
   RotateCcw,
@@ -21,7 +19,6 @@ import {
   Volume2,
 } from "lucide-react";
 import {
-  BUS_TRAVEL_PLAYLIST,
   DZIKIR_PAGI_PETANG,
   DZIKIR_SETELAH_SHOLAT,
   JAMAK_QASHAR_WIZARD,
@@ -88,9 +85,6 @@ function IbadahContent() {
   const [remEveningTime, setRemEveningTime] = useState("16:15");
   const [remAfterPrayerOn, setRemAfterPrayerOn] = useState(false);
   const [remBanner, setRemBanner] = useState("");
-  const [playlistActiveIdx, setPlaylistActiveIdx] = useState<number | null>(
-    null
-  );
 
   // 3. Jamak-Qashar Wizard
   const [jqScenarioId, setJqScenarioId] = useState(JAMAK_QASHAR_WIZARD[0].id);
@@ -249,35 +243,6 @@ function IbadahContent() {
         );
       } catch {}
       return next;
-    });
-  };
-
-  const playBusPlaylistFrom = (startIdx: number) => {
-    if (startIdx >= BUS_TRAVEL_PLAYLIST.length) {
-      setPlaylistActiveIdx(null);
-      setPlayingText("");
-      return;
-    }
-    const track = BUS_TRAVEL_PLAYLIST[startIdx];
-    setPlaylistActiveIdx(startIdx);
-    setPlayingText(track.arabic);
-    void playSpeech(track.arabic, "ar", {
-      rate: audioRate,
-      loop: false,
-      onEnd: () => {
-        setPlaylistActiveIdx((cur) => {
-          if (cur === startIdx) {
-            const nextIdx = startIdx + 1;
-            if (nextIdx < BUS_TRAVEL_PLAYLIST.length) {
-              setTimeout(() => playBusPlaylistFrom(nextIdx), 500);
-              return nextIdx;
-            }
-            setPlayingText("");
-            return null;
-          }
-          return cur;
-        });
-      },
     });
   };
 
@@ -766,7 +731,6 @@ function IbadahContent() {
                     onClick={() => {
                       stopSpeech();
                       setPlayingText("");
-                      setPlaylistActiveIdx(null);
                     }}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-bold cursor-pointer"
                   >
@@ -842,75 +806,6 @@ function IbadahContent() {
                       {dz.translation}
                     </p>
                   </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Playlist Audio Perjalanan Bus (Putar Beruntun) */}
-          <section className="bg-white rounded-3xl border border-[#e5e0d5] p-5 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-bold text-base text-[#17231e] flex items-center gap-2">
-                  <Bus className="w-5 h-5 text-[#0b4f3a]" />
-                  Playlist Audio Perjalanan Bus (Putar Beruntun)
-                </h2>
-                <p className="text-xs text-[#52635c]">
-                  Cocok diputar otomatis di dalam bus Madinah↔Makkah atau saat
-                  perjalanan ziarah.
-                </p>
-              </div>
-              {playlistActiveIdx !== null ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopSpeech();
-                    setPlaylistActiveIdx(null);
-                    setPlayingText("");
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold cursor-pointer"
-                >
-                  <Square className="w-3.5 h-3.5 fill-current" />
-                  Hentikan Playlist
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => playBusPlaylistFrom(0)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0b4f3a] hover:bg-[#0f6b4e] text-white text-xs font-bold cursor-pointer"
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  Putar Semua Beruntun
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {BUS_TRAVEL_PLAYLIST.map((track, idx) => {
-                const active = playlistActiveIdx === idx;
-                return (
-                  <button
-                    key={track.id}
-                    type="button"
-                    onClick={() => playBusPlaylistFrom(idx)}
-                    className={`text-left p-3.5 rounded-2xl border transition-colors cursor-pointer ${
-                      active
-                        ? "bg-emerald-50 border-[#0b4f3a]"
-                        : "bg-[#faf8f3] border-[#e5e0d5] hover:border-[#0b4f3a]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-xs sm:text-sm text-[#17231e]">
-                        {track.title}
-                      </span>
-                      <span className="text-[11px] font-bold text-[#0b4f3a] shrink-0">
-                        {active ? "🔊 Diputar..." : "▶ Putar"}
-                      </span>
-                    </div>
-                    <p className="text-[11px] italic text-[#52635c] mt-1 line-clamp-1">
-                      {track.latin}
-                    </p>
-                  </button>
                 );
               })}
             </div>
