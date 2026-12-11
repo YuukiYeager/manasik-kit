@@ -32,6 +32,7 @@ import { DESTINATIONS } from "@/data/destinations";
 import { DOA_LIST } from "@/data/manasik";
 import { FIQIH_FAQ } from "@/data/fiqih";
 import { PHRASEBOOK } from "@/data/phrases";
+import { QURAN_SURAHS } from "@/data/quran-meta";
 import { playSpeech } from "@/lib/audio";
 
 interface QuickToolItem {
@@ -43,6 +44,7 @@ interface QuickToolItem {
 
 const PINNABLE_TOOLS: QuickToolItem[] = [
   { id: "dzikir", href: "/ibadah?tab=tasbih", label: "Dzikir Pagi, Petang & Ba'da Sholat", keywords: "dzikir pagi petang setelah sholat tasbih pengingat playlist bus" },
+  { id: "quran", href: "/quran", label: "Al-Qur'an Digital (Rasm Utsmani)", keywords: "quran alquran al-quran utsmani murottal juz surah yasin kahfi mulk khatam" },
   { id: "tawaf", href: "/manasik?tab=counter", label: "Counter Tawaf & Sa'i", keywords: "tawaf sai putaran counter" },
   { id: "kiblat", href: "/kiblat", label: "Kompas Kiblat", keywords: "kiblat kompas kabah arah" },
   { id: "ikon-arab", href: "/terjemahan", label: "Terjemahan, Ikon & Menu Arab", keywords: "arab terjemahan suara ikon angka rambu menu makanan albaik" },
@@ -78,6 +80,13 @@ const MAIN_HUBS = [
     desc: "Alur Umroh/Haji, Counter Tawaf/Sa'i/Jumrah, Doa + Audio, Denah SVG, Titipan Doa, Muslimah & Surah.",
     icon: BookOpen,
     accent: "bg-teal-50 text-teal-800 border-teal-200",
+  },
+  {
+    href: "/quran",
+    title: "Al-Qur'an Rasm Utsmani",
+    desc: "Mushaf 114 Surat (30 Juz) tulisan Utsmani, terjemah Indonesia, latin, murottal 3 Qari & penanda bacaan.",
+    icon: BookOpen,
+    accent: "bg-emerald-50 text-emerald-800 border-emerald-200",
   },
   {
     href: "/destinasi",
@@ -254,6 +263,19 @@ export default function HomePage() {
           subtitle: ph.transliteration,
           href: "/terjemahan",
           tag: "Arab",
+        });
+      }
+    }
+    for (const s of QURAN_SURAHS) {
+      if (
+        s.nameId.toLowerCase().includes(q) ||
+        s.meaningId.toLowerCase().includes(q)
+      ) {
+        out.push({
+          title: `QS. ${s.nameId} (${s.ayahs} Ayat)`,
+          subtitle: `${s.meaningId} • Rasm Utsmani & Murottal`,
+          href: `/quran?surah=${s.number}`,
+          tag: "Al-Qur'an",
         });
       }
     }

@@ -17,6 +17,7 @@ const HUB_ITEMS: Record<HubGroup, { href: string; label: string }[]> = {
     { href: "/ibadah", label: "Titipan Doa, Tasbih & Jenazah" },
     { href: "/panduan", label: "Denah SVG, Fiqih & Jumrah" },
     { href: "/ziarah", label: "Ziarah, Tahlil & Surah" },
+    { href: "/quran", label: "Al-Qur'an Utsmani" },
   ],
   alat: [
     { href: "/tools", label: "Pintu/Bus, Suar, Cuaca & ID QR" },

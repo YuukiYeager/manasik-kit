@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BookMarked,
   BookOpen,
   Clock,
   Globe2,
@@ -67,6 +68,13 @@ const CORE_NAV_ITEMS: NavItem[] = [
     matchPaths: ["/manasik", "/ibadah", "/panduan", "/ziarah"],
   },
   {
+    href: "/quran",
+    label: "Al-Qur'an (Rasm Utsmani)",
+    shortLabel: "Al-Qur'an",
+    icon: BookMarked,
+    matchPaths: ["/quran"],
+  },
+  {
     href: "/destinasi",
     label: "Destinasi & Ziarah",
     shortLabel: "Destinasi",
@@ -85,7 +93,7 @@ const CORE_NAV_ITEMS: NavItem[] = [
     label: "Alat Bantu & Persiapan",
     shortLabel: "Alat",
     icon: Wrench,
-    matchPaths: ["/tools", "/perjalanan", "/persiapan"],
+    matchPaths: ["/tools", "/perjalanan", "/persiapan", "/paspor-ziarah"],
   },
 ];
 
@@ -95,7 +103,7 @@ const MOBILE_BOTTOM_TABS: NavItem[] = [
   CORE_NAV_ITEMS[1], // Sholat & Kiblat
   CORE_NAV_ITEMS[3], // SOS (center red highlight)
   CORE_NAV_ITEMS[4], // Ibadah & Manasik
-  CORE_NAV_ITEMS[7], // Alat Bantu
+  CORE_NAV_ITEMS[8], // Alat Bantu
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {

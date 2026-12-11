@@ -50,6 +50,13 @@ body {
   line-height: 2;
 }
 
+.font-uthmani {
+  font-family: "Scheherazade New", "Amiri", "Traditional Arabic", "Geeza Pro", serif;
+  direction: rtl;
+  line-height: 2.35;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+}
+
 /* Subtle Islamic geometric header pattern */
 .haramain-pattern {
   background-color: #0b4f3a;
