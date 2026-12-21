@@ -156,6 +156,7 @@ export default function AdminPage() {
   const [activePanel, setActivePanel] = useState<
     "none" | "meeting" | "qr" | "announcements" | "bus" | "rundown"
   >("none");
+  const [seedingDemo, setSeedingDemo] = useState<boolean>(false);
   const [meetingMsg, setMeetingMsg] = useState<string>("");
 
   // Rundown Harian Rombongan & Timer Batas Waktu Kumpul Bus
@@ -276,26 +277,29 @@ export default function AdminPage() {
     setTimeout(() => setRdCopied(false), 1800);
   };
 
+  const activeGroupName =
+    qrGroup.trim() || snapshot?.pilgrims?.[0]?.groupCode || "ROMBONGAN";
+
   const WA_TEMPLATES = [
     {
       id: "wa-subuh",
       label: "Kumpul Subuh",
-      text: "Assalamu'alaikum jamaah KLOTER-12 🤲\nMari kita bersiap menuju masjid 45 menit sebelum Adzan Subuh. Jangan lupa bawa kartu ID, kantong sandal & botol minum. Jaga kondisi tubuh ya.",
+      text: `Assalamu'alaikum jamaah ${activeGroupName} 🤲\nMari kita bersiap menuju masjid 45 menit sebelum Adzan Subuh. Jangan lupa bawa kartu ID, kantong sandal & botol minum. Jaga kondisi tubuh ya.`,
     },
     {
       id: "wa-miqat",
       label: "Persiapan Miqat",
-      text: "Assalamu'alaikum jamaah KLOTER-12 🕌\nBesok pukul 07:00 WAS kita berkumpul di lobi hotel sudah mandi sunnah & berpakaian ihram lengkap untuk mengambil Miqat. Mohon hadir 15 menit lebih awal.",
+      text: `Assalamu'alaikum jamaah ${activeGroupName} 🕌\nBesok pukul 07:00 WAS kita berkumpul di lobi hotel sudah mandi sunnah & berpakaian ihram lengkap untuk mengambil Miqat. Mohon hadir 15 menit lebih awal.`,
     },
     {
       id: "wa-ziarah",
       label: "Ziarah Kota",
-      text: "Assalamu'alaikum jamaah KLOTER-12 🚌\nHari ini agenda Ziarah (Quba, Jabal Uhud, Pasar Kurma). Kumpul di lobi pukul 07:30 WAS, bus rombongan menunggu di depan lobi. Bawa payung & kacamata hitam.",
+      text: `Assalamu'alaikum jamaah ${activeGroupName} 🚌\nHari ini agenda Ziarah (Quba, Jabal Uhud, Pasar Kurma). Kumpul di lobi pukul 07:30 WAS, bus rombongan menunggu di depan lobi. Bawa payung & kacamata hitam.`,
     },
     {
       id: "wa-koper",
       label: "Kumpul Koper H-1",
-      text: "Assalamu'alaikum jamaah KLOTER-12 🧳\nPengumuman kepulangan: koper besar harap diletakkan di depan pintu kamar masing-masing malam ini pukul 21:00 WAS. Pastikan berat maksimal batas maskapai & tempel stiker rombongan.",
+      text: `Assalamu'alaikum jamaah ${activeGroupName} 🧳\nPengumuman kepulangan: koper besar harap diletakkan di depan pintu kamar masing-masing malam ini pukul 21:00 WAS. Pastikan berat maksimal batas maskapai & tempel stiker rombongan.`,
     },
   ];
 
@@ -448,6 +452,22 @@ export default function AdminPage() {
     await fetchSnapshot();
   };
 
+  const handleSeedDemo = async () => {
+    setSeedingDemo(true);
+    try {
+      const res = await fetch("/api/tracking", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "seed_demo", adminPin }),
+      });
+      if (res.ok) {
+        await fetchSnapshot();
+      }
+    } finally {
+      setSeedingDemo(false);
+    }
+  };
+
   const applyMeetingPreset = async (preset: (typeof MEETING_PRESETS)[number]) => {
     setMeetingMsg("Menyimpan titik kumpul...");
     const res = await fetch("/api/tracking/meeting", {
@@ -566,20 +586,9 @@ export default function AdminPage() {
             </button>
           </form>
 
-          <div className="bg-[#f6ecd2]/70 border border-[#e5c774] rounded-xl p-3.5 text-xs text-[#6e5010] space-y-1.5">
-            <p className="font-bold">Akses Tersembunyi Khusus Muthawwif:</p>
-            <p>
-              Halaman ini tidak ditampilkan di menu jamaah. Simpan alamat{" "}
-              <code className="font-mono bg-white/70 px-1 rounded">/muthawwif</code>{" "}
-              (atau{" "}
-              <code className="font-mono bg-white/70 px-1 rounded">/admin</code>)
-              ke Layar Utama HP Anda, atau <strong>ketuk logo م 5x</strong> di
-              Beranda. PIN default uji coba:{" "}
-              <strong className="font-mono">1447</strong> (atur{" "}
-              <code className="font-mono bg-white/70 px-1 rounded">ADMIN_PIN</code>{" "}
-              di Vercel untuk keamanan produksi).
-            </p>
-          </div>
+          <p className="text-[11px] text-center text-[#52635c]">
+            Akses terbatas khusus Muthawwif / Pembimbing resmi rombongan.
+          </p>
         </div>
       </div>
     );
@@ -592,7 +601,7 @@ export default function AdminPage() {
     typeof p.batteryLevel === "number" && p.batteryLevel < 20;
   const isStaleSignal = (p: PilgrimLocation) => getMinutesSince(p.updatedAt) >= 30;
   const getDistanceFromMeeting = (p: PilgrimLocation): number | null => {
-    if (!snapshot?.meetingPoint) return null;
+    if (!snapshot?.meetingPoint || p.lat === null || p.lng === null) return null;
     return haversineDistanceMeters(
       p.lat,
       p.lng,
@@ -1352,6 +1361,26 @@ export default function AdminPage() {
           </div>
         </div>
 
+        {pilgrims.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-[#e5e0d5] p-8 text-center space-y-3">
+            <p className="text-sm font-semibold text-[#17231e]">
+              Belum ada data lokasi jamaah yang masuk.
+            </p>
+            <p className="text-xs text-[#52635c] max-w-md mx-auto">
+              Bagikan QR Gabung Rombongan agar jamaah bisa mengirim lokasi GPS
+              mereka, atau muat data simulasi untuk mencoba peta &amp; alarm SOS.
+            </p>
+            <button
+              type="button"
+              disabled={seedingDemo}
+              onClick={() => void handleSeedDemo()}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0b4f3a] hover:bg-[#0f6b4e] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+            >
+              <Users className="w-4 h-4" />
+              <span>{seedingDemo ? "Memuat Data Demo..." : "Muat Data Demo"}</span>
+            </button>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredPilgrims.map((p) => {
             const isSos = p.status === "sos";
@@ -1360,7 +1389,10 @@ export default function AdminPage() {
             const distFromMp = getDistanceFromMeeting(p);
             const outOfZone = isOutsideGeofence(p);
             const isSelected = selectedId === p.id;
-            const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+            const hasCoords = p.lat !== null && p.lng !== null;
+            const mapsUrl = hasCoords
+              ? `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`
+              : null;
             const waPhone = (p.phone || "").replace(/[^0-9]/g, "");
 
             return (
@@ -1383,6 +1415,14 @@ export default function AdminPage() {
                       <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#faf8f3] border border-[#e5e0d5]">
                         {p.groupCode}
                       </span>
+                      {p.locationSource && p.locationSource !== "gps" ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                          <AlertTriangle className="w-3 h-3" />{" "}
+                          {p.locationSource === "manual"
+                            ? "GPS Nonaktif / Lokasi Manual"
+                            : "Lokasi Perkiraan IP"}
+                        </span>
+                      ) : null}
                       {lowBat ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
                           <BatteryLow className="w-3 h-3" /> Baterai Kritis
@@ -1510,24 +1550,32 @@ export default function AdminPage() {
                 ) : null}
 
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(p.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0b4f3a] text-white text-xs font-bold hover:bg-[#0f6b4e] cursor-pointer"
-                  >
-                    <Navigation className="w-3.5 h-3.5" />
-                    Fokus Peta
-                  </button>
+                  {hasCoords && mapsUrl ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(p.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0b4f3a] text-white text-xs font-bold hover:bg-[#0f6b4e] cursor-pointer"
+                      >
+                        <Navigation className="w-3.5 h-3.5" />
+                        Fokus Peta
+                      </button>
 
-                  <a
-                    href={mapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#e5e0d5] text-xs font-bold text-[#17231e] hover:border-[#0b4f3a]"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    Rute Maps
-                  </a>
+                      <a
+                        href={mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#e5e0d5] text-xs font-bold text-[#17231e] hover:border-[#0b4f3a]"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        Rute Maps
+                      </a>
+                    </>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-800">
+                      Tanpa Koordinat GPS
+                    </span>
+                  )}
 
                   {waPhone ? (
                     <a
@@ -1575,6 +1623,7 @@ export default function AdminPage() {
             );
           })}
         </div>
+        )}
       </div>
 
       {/* Photo Preview Modal */}

@@ -1,28 +1,105 @@
 import { NextRequest, NextResponse } from "next/server";
 import { metric } from "@vercel/functions";
-import { isMuthawwifAuthorized } from "@/lib/admin-auth";
+import {
+  hashPilgrimSecret,
+  isMuthawwifAuthorized,
+  verifyPilgrimSecret,
+} from "@/lib/admin-auth";
 import { detectZoneAndFloor } from "@/lib/geo";
 import {
   deletePilgrim,
   getMeetingPoint,
+  getPilgrimById,
   getStorageMode,
   listPilgrims,
+  seedDemoPilgrims,
+  stripPilgrimSecrets,
+  toFamilyWatchMember,
   updatePilgrimStatus,
   upsertPilgrim,
 } from "@/lib/tracking-store";
-import type { FloorDetectionSource, PilgrimLocation, PilgrimStatus } from "@/types/tracking";
+import type {
+  FloorDetectionSource,
+  LocationSource,
+  PilgrimStatus,
+  StoredPilgrimLocation,
+} from "@/types/tracking";
 
 export const dynamic = "force-dynamic";
 
+function parseListParam(raw: string | null, upper = false): string[] {
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((item) => (upper ? item.trim().toUpperCase() : item.trim()))
+    .filter(Boolean)
+    .slice(0, 10);
+}
+
 export async function GET(request: NextRequest) {
   const startedAt = performance.now();
-  const groupCode = request.nextUrl.searchParams.get("groupCode") || undefined;
+  const params = request.nextUrl.searchParams;
+  const groupCode = params.get("groupCode") || undefined;
+  const watchMode = params.get("watchMode") || "";
   const authorized = isMuthawwifAuthorized(request);
 
   try {
     const meetingPoint = await getMeetingPoint();
-    // Only Muthawwif with a valid session cookie can read pilgrim coordinates & personal info
-    const pilgrims = authorized ? await listPilgrims(groupCode) : [];
+
+    if (authorized) {
+      const pilgrims = (await listPilgrims(groupCode)).map(stripPilgrimSecrets);
+      metric("tracking.snapshot", 1, {
+        outcome: "success",
+        storage: getStorageMode(),
+      });
+      return NextResponse.json({
+        storageMode: getStorageMode(),
+        authorized: true,
+        pilgrims,
+        meetingPoint,
+        serverTime: new Date().toISOString(),
+      });
+    }
+
+    if (watchMode === "family") {
+      const familyCodes = parseListParam(params.get("familyCodes"), true);
+      const familyIds = parseListParam(params.get("familyIds"), false);
+
+      if (familyCodes.length === 0 && familyIds.length === 0) {
+        return NextResponse.json({
+          storageMode: getStorageMode(),
+          authorized: false,
+          watchMode: "family",
+          pilgrims: [],
+          meetingPoint,
+          serverTime: new Date().toISOString(),
+        });
+      }
+
+      const codesSet = new Set(familyCodes);
+      const idsSet = new Set(familyIds);
+      const all = await listPilgrims("ALL");
+      const safeMembers = all
+        .filter((p) => {
+          const code = p.familyCode?.trim().toUpperCase();
+          return (Boolean(code) && codesSet.has(code!)) || idsSet.has(p.id);
+        })
+        .map(toFamilyWatchMember);
+
+      metric("tracking.snapshot", 1, {
+        outcome: "family_watch",
+        storage: getStorageMode(),
+      });
+
+      return NextResponse.json({
+        storageMode: getStorageMode(),
+        authorized: false,
+        watchMode: "family",
+        pilgrims: safeMembers,
+        meetingPoint,
+        serverTime: new Date().toISOString(),
+      });
+    }
 
     metric("tracking.snapshot", 1, {
       outcome: "success",
@@ -31,8 +108,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       storageMode: getStorageMode(),
-      authorized,
-      pilgrims,
+      authorized: false,
+      pilgrims: [],
       meetingPoint,
       serverTime: new Date().toISOString(),
     });
@@ -57,14 +134,13 @@ export async function POST(request: NextRequest) {
   const startedAt = performance.now();
 
   try {
-    const body = (await request.json()) as Partial<PilgrimLocation> & {
+    const body = (await request.json()) as Partial<StoredPilgrimLocation> & {
       manualFloor?: string;
+      pilgrimSecret?: string;
     };
 
     const name = (body.name || "").trim();
     const groupCode = (body.groupCode || "KLOTER-12").trim().toUpperCase();
-    const lat = Number(body.lat);
-    const lng = Number(body.lng);
 
     if (!name) {
       return NextResponse.json(
@@ -73,12 +149,36 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    const latRawProvided = body.lat !== null && body.lat !== undefined;
+    const lngRawProvided = body.lng !== null && body.lng !== undefined;
+    if (latRawProvided !== lngRawProvided) {
       return NextResponse.json(
-        { error: "Koordinat GPS (latitude/longitude) tidak valid." },
+        { error: "Koordinat GPS tidak lengkap." },
         { status: 400 }
       );
     }
+
+    let lat: number | null = null;
+    let lng: number | null = null;
+    if (latRawProvided && lngRawProvided) {
+      const parsedLat = Number(body.lat);
+      const parsedLng = Number(body.lng);
+      if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng)) {
+        return NextResponse.json(
+          { error: "Koordinat GPS (latitude/longitude) tidak valid." },
+          { status: 400 }
+        );
+      }
+      lat = parsedLat;
+      lng = parsedLng;
+    }
+
+    const hasCoords = lat !== null && lng !== null;
+    const locationSource: LocationSource = !hasCoords
+      ? "manual"
+      : body.locationSource === "ip" || body.locationSource === "manual"
+        ? body.locationSource
+        : "gps";
 
     const altitude =
       typeof body.altitude === "number" && Number.isFinite(body.altitude)
@@ -94,7 +194,13 @@ export async function POST(request: NextRequest) {
         ? body.altitudeAccuracy
         : null;
 
-    const detected = detectZoneAndFloor(lat, lng, altitude);
+    const detected =
+      lat !== null && lng !== null
+        ? detectZoneAndFloor(lat, lng, altitude)
+        : {
+            zoneName: (body.building || "").trim() || "Lokasi Manual (GPS Nonaktif)",
+            estimatedFloor: null as string | null,
+          };
 
     const manualFloor = (body.manualFloor || body.floor || "").trim();
     let floor = manualFloor;
@@ -105,7 +211,9 @@ export async function POST(request: NextRequest) {
         floor = detected.estimatedFloor;
         floorSource = "altitude";
       } else {
-        floor = "Belum dikonfirmasi (GPS Datar)";
+        floor = hasCoords
+          ? "Belum dikonfirmasi (GPS Datar)"
+          : "Belum dikonfirmasi (GPS Nonaktif)";
         floorSource = "unknown";
       }
     }
@@ -134,20 +242,57 @@ export async function POST(request: NextRequest) {
 
     const nowIso = new Date().toISOString();
 
-    // Preserve up to last 10 GPS breadcrumbs for this pilgrim
-    const existingList = await listPilgrims("ALL");
-    const prevRecord = existingList.find((p) => p.id === id);
-    const prevTrail = prevRecord?.trail ?? [];
-    const lastPt = prevTrail[prevTrail.length - 1];
-    const movedEnough =
-      !lastPt ||
-      Math.abs(lastPt.lat - lat) > 0.00004 ||
-      Math.abs(lastPt.lng - lng) > 0.00004;
-    const nextTrail = movedEnough
-      ? [...prevTrail, { lat, lng, at: nowIso }].slice(-10)
-      : prevTrail;
+    // O(1) lookup via HGET instead of HGETALL
+    const prevRecord = await getPilgrimById(id);
+    const isAdmin = isMuthawwifAuthorized(request);
 
-    const record: PilgrimLocation = {
+    if (prevRecord?.pilgrimSecretHash && !isAdmin) {
+      if (!verifyPilgrimSecret(body.pilgrimSecret, prevRecord.pilgrimSecretHash)) {
+        return NextResponse.json(
+          { error: "Perangkat tidak berwenang memperbarui data jamaah ini." },
+          { status: 403 }
+        );
+      }
+    }
+
+    const rawSecret =
+      typeof body.pilgrimSecret === "string" ? body.pilgrimSecret.trim() : "";
+    const nextSecretHash =
+      prevRecord?.pilgrimSecretHash ||
+      (rawSecret.length >= 16 ? hashPilgrimSecret(rawSecret) : undefined);
+
+    const prevTrail = prevRecord?.trail ?? [];
+    let nextTrail = prevTrail;
+    if (lat !== null && lng !== null) {
+      const lastPt = prevTrail[prevTrail.length - 1];
+      const movedEnough =
+        !lastPt ||
+        Math.abs(lastPt.lat - lat) > 0.00004 ||
+        Math.abs(lastPt.lng - lng) > 0.00004;
+      nextTrail = movedEnough
+        ? [...prevTrail, { lat, lng, at: nowIso }].slice(-10)
+        : prevTrail;
+    }
+
+    // Preserve existing sosTriggeredAt if pilgrim is already in SOS status
+    const sosTriggeredAt =
+      status === "sos"
+        ? prevRecord?.status === "sos" && prevRecord.sosTriggeredAt
+          ? prevRecord.sosTriggeredAt
+          : nowIso
+        : null;
+
+    const normalizedFamilyCode = (body.familyCode || "")
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 6);
+    const familyCode =
+      normalizedFamilyCode.length === 6
+        ? normalizedFamilyCode
+        : prevRecord?.familyCode;
+
+    const record: StoredPilgrimLocation = {
       id,
       name: name.slice(0, 80),
       groupCode: groupCode.slice(0, 24),
@@ -156,6 +301,7 @@ export async function POST(request: NextRequest) {
       hotel: body.hotel?.trim().slice(0, 80) || undefined,
       lat,
       lng,
+      locationSource,
       accuracy,
       altitude,
       altitudeAccuracy,
@@ -173,9 +319,11 @@ export async function POST(request: NextRequest) {
           ? Math.max(0, Math.min(100, Math.round(body.batteryLevel)))
           : null,
       status,
-      sosTriggeredAt: status === "sos" ? nowIso : null,
+      sosTriggeredAt,
       trail: nextTrail,
       updatedAt: nowIso,
+      familyCode,
+      pilgrimSecretHash: nextSecretHash,
       isDemo: false,
     };
 
@@ -193,7 +341,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       storageMode: getStorageMode(),
-      pilgrim: saved,
+      pilgrim: stripPilgrimSecrets(saved),
     });
   } catch (error) {
     metric("tracking.location_update", 1, { outcome: "error" });
@@ -215,14 +363,9 @@ export async function PATCH(request: NextRequest) {
       id?: string;
       status?: PilgrimStatus;
       note?: string;
-      action?: "status" | "delete";
+      action?: "status" | "delete" | "seed_demo";
       adminPin?: string;
     };
-
-    const id = (body.id || "").trim();
-    if (!id) {
-      return NextResponse.json({ error: "ID jamaah diperlukan." }, { status: 400 });
-    }
 
     if (!isMuthawwifAuthorized(request, body.adminPin)) {
       metric("tracking.status_changed", 1, { outcome: "unauthorized" });
@@ -230,6 +373,21 @@ export async function PATCH(request: NextRequest) {
         { error: "Sesi Muthawwif tidak valid. Silakan login ulang." },
         { status: 401 }
       );
+    }
+
+    if (body.action === "seed_demo") {
+      const seeded = await seedDemoPilgrims();
+      metric("tracking.demo_seeded", 1, { outcome: "success" });
+      return NextResponse.json({
+        ok: true,
+        seeded: true,
+        count: seeded.length,
+      });
+    }
+
+    const id = (body.id || "").trim();
+    if (!id) {
+      return NextResponse.json({ error: "ID jamaah diperlukan." }, { status: 400 });
     }
 
     if (body.action === "delete") {
@@ -254,7 +412,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     metric("tracking.status_changed", 1, { outcome: "success", status: nextStatus });
-    return NextResponse.json({ ok: true, pilgrim: updated });
+    return NextResponse.json({ ok: true, pilgrim: stripPilgrimSecrets(updated) });
   } catch (error) {
     metric("tracking.status_changed", 1, { outcome: "error" });
     return NextResponse.json(

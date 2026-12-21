@@ -131,6 +131,7 @@ export default function AdminTrackingMap({
     }
 
     for (const p of pilgrims) {
+      if (p.lat === null || p.lng === null) continue;
       bounds.push([p.lat, p.lng]);
       const marker = L.marker([p.lat, p.lng], {
         icon: createPinIcon(p.status, p.name),
@@ -147,12 +148,20 @@ export default function AdminTrackingMap({
                 p.status === "found" ? "DITEMUKAN" : "AMAN"
               }</span>`;
 
+      const sourceWarning =
+        p.locationSource && p.locationSource !== "gps"
+          ? `<div style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font-size:11px;font-weight:700;padding:3px 6px;border-radius:6px;margin-bottom:5px;">⚠️ GPS Nonaktif / Perkiraan ${
+              p.locationSource === "ip" ? "IP" : "Manual"
+            }</div>`
+          : "";
+
       marker.bindPopup(`
         <div style="min-width:230px;font-family:sans-serif;line-height:1.45;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
             <strong style="font-size:14px;">${escapeHtml(p.name)}</strong>
             ${statusBadge}
           </div>
+          ${sourceWarning}
           <div style="font-size:12px;"><strong>Gedung:</strong> ${escapeHtml(p.building)}</div>
           <div style="font-size:12px;color:#0b4f3a;"><strong>Lantai:</strong> ${escapeHtml(p.floor)}</div>
           ${p.gateOrLandmark ? `<div style="font-size:12px;"><strong>Pintu/Patokan:</strong> ${escapeHtml(p.gateOrLandmark)}</div>` : ""}

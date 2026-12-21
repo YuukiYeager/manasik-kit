@@ -117,23 +117,41 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     count: 0,
     firstAt: 0,
   });
+  const singleTapNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleSecretLogoTap = (e: React.MouseEvent) => {
+  const handleSecretLogoTap = () => {
+    if (singleTapNavTimerRef.current) {
+      clearTimeout(singleTapNavTimerRef.current);
+      singleTapNavTimerRef.current = null;
+    }
+
     const now = Date.now();
     const cur = secretTapRef.current;
     if (now - cur.firstAt > 3000) {
       secretTapRef.current = { count: 1, firstAt: now };
+      singleTapNavTimerRef.current = setTimeout(() => {
+        if (secretTapRef.current.count === 1) {
+          secretTapRef.current = { count: 0, firstAt: 0 };
+          router.push("/");
+        }
+      }, 350);
       return;
     }
     const nextCount = cur.count + 1;
     secretTapRef.current = { count: nextCount, firstAt: cur.firstAt };
     if (nextCount >= 5) {
-      e.preventDefault();
-      e.stopPropagation();
       secretTapRef.current = { count: 0, firstAt: 0 };
       router.push("/admin");
     }
   };
+
+  useEffect(() => {
+    return () => {
+      if (singleTapNavTimerRef.current) {
+        clearTimeout(singleTapNavTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -186,24 +204,26 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Left Sidebar — Compact 9 Core Hubs */}
       <aside className="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-[#0b4f3a] dark:bg-[#07261c] text-white border-r border-emerald-950/30 z-30">
         <div className="p-5 border-b border-white/10">
-          <Link href="/" className="flex items-center gap-3">
-            <div
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
               onClick={handleSecretLogoTap}
-              className="w-11 h-11 rounded-2xl bg-[#122720] border border-[#e5c774]/60 flex items-center justify-center shrink-0"
+              aria-label="Beranda Manasik Kit"
+              className="w-11 h-11 rounded-2xl bg-[#122720] border border-[#e5c774]/60 flex items-center justify-center shrink-0 cursor-pointer"
             >
               <span className="font-arabic text-2xl text-[#e5c774] !leading-none -translate-y-1 select-none">
                 م
               </span>
-            </div>
-            <div>
+            </button>
+            <Link href="/" className="min-w-0">
               <h1 className="font-bold text-lg tracking-tight leading-tight">
                 Manasik Kit
               </h1>
               <p className="text-xs text-emerald-200/80">
                 Pendamping Haji &amp; Umroh
               </p>
-            </div>
-          </Link>
+            </Link>
+          </div>
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1.5">
@@ -273,24 +293,26 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {/* Clean Mobile & Tablet Top Bar */}
         <header className="sticky top-0 z-30 bg-[#faf8f3]/95 backdrop-blur border-b border-[#e5e0d5] lg:hidden">
           <div className="px-3.5 h-15 flex items-center justify-between gap-2">
-            <Link href="/" className="flex items-center gap-2 min-w-0">
-              <div
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
                 onClick={handleSecretLogoTap}
-                className="w-9 h-9 rounded-xl bg-[#0b4f3a] border border-[#d4af57]/60 flex items-center justify-center shrink-0"
+                aria-label="Beranda Manasik Kit"
+                className="w-9 h-9 rounded-xl bg-[#0b4f3a] border border-[#d4af57]/60 flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <span className="font-arabic text-xl text-[#e5c774] !leading-none -translate-y-0.5 select-none">
                   م
                 </span>
-              </div>
-              <div className="min-w-0">
+              </button>
+              <Link href="/" className="min-w-0">
                 <span className="font-bold text-base text-[#0b4f3a] block leading-tight truncate">
                   Manasik Kit
                 </span>
                 <span className="text-[11px] text-[#52635c] block leading-none">
                   Haji &amp; Umroh
                 </span>
-              </div>
-            </Link>
+              </Link>
+            </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
               <button

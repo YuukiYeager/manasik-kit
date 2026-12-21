@@ -8,6 +8,35 @@ export function getAdminPin(): string {
   return (process.env.ADMIN_PIN || "1447").trim();
 }
 
+function sha256Buffer(value: string): Buffer {
+  return crypto.createHash("sha256").update(value, "utf8").digest();
+}
+
+export function verifyAdminPin(provided: string | undefined | null): boolean {
+  const pin = (provided || "").trim();
+  if (!pin) return false;
+  return crypto.timingSafeEqual(sha256Buffer(pin), sha256Buffer(getAdminPin()));
+}
+
+export function hashPilgrimSecret(secret: string): string {
+  return crypto
+    .createHash("sha256")
+    .update(secret.trim(), "utf8")
+    .digest("hex");
+}
+
+export function verifyPilgrimSecret(
+  provided: string | undefined | null,
+  storedHash: string
+): boolean {
+  const secret = (provided || "").trim();
+  if (!secret || !storedHash) return false;
+  const computed = Buffer.from(hashPilgrimSecret(secret), "utf8");
+  const expected = Buffer.from(storedHash, "utf8");
+  if (computed.length !== expected.length) return false;
+  return crypto.timingSafeEqual(computed, expected);
+}
+
 function getSigningSecret(): string {
   return (
     process.env.ADMIN_SESSION_SECRET ||
@@ -60,6 +89,5 @@ export function isMuthawwifAuthorized(
   if (verifySessionToken(cookieToken)) {
     return true;
   }
-  const pin = (fallbackPin || "").trim();
-  return Boolean(pin && pin === getAdminPin());
+  return verifyAdminPin(fallbackPin);
 }

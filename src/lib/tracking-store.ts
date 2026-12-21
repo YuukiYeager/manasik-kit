@@ -1,7 +1,13 @@
-import type { MeetingPoint, PilgrimLocation } from "@/types/tracking";
+import type {
+  FamilyWatchMember,
+  MeetingPoint,
+  PilgrimLocation,
+  StoredPilgrimLocation,
+} from "@/types/tracking";
 
 const PILGRIMS_KEY = "manasik_kit:pilgrims:v1";
 const MEETING_KEY = "manasik_kit:meeting:v1";
+const DEMO_SEEDED_KEY = "manasik_kit:demo_seeded";
 
 function getRedisConfig(): { url: string; token: string } | null {
   const url =
@@ -18,7 +24,7 @@ export function getStorageMode(): "redis" | "memory" {
   return getRedisConfig() ? "redis" : "memory";
 }
 
-function createInitialDemoPilgrims(): PilgrimLocation[] {
+function createInitialDemoPilgrims(): StoredPilgrimLocation[] {
   const now = Date.now();
   return [
     {
@@ -30,6 +36,7 @@ function createInitialDemoPilgrims(): PilgrimLocation[] {
       hotel: "Pullman Zamzam Makkah",
       lat: 21.42348,
       lng: 39.82765,
+      locationSource: "gps",
       accuracy: 8,
       altitude: 304.5,
       altitudeAccuracy: 6,
@@ -51,6 +58,7 @@ function createInitialDemoPilgrims(): PilgrimLocation[] {
         { lat: 21.42348, lng: 39.82765, at: new Date(now - 90 * 1000).toISOString() },
       ],
       updatedAt: new Date(now - 90 * 1000).toISOString(),
+      familyCode: "SITI24",
       isDemo: true,
     },
     {
@@ -62,6 +70,7 @@ function createInitialDemoPilgrims(): PilgrimLocation[] {
       hotel: "Pullman Zamzam Makkah",
       lat: 21.42228,
       lng: 39.82595,
+      locationSource: "gps",
       accuracy: 11,
       altitude: 295.4,
       altitudeAccuracy: 8,
@@ -77,6 +86,7 @@ function createInitialDemoPilgrims(): PilgrimLocation[] {
       status: "normal",
       sosTriggeredAt: null,
       updatedAt: new Date(now - 45 * 1000).toISOString(),
+      familyCode: "AHMD79",
       isDemo: true,
     },
     {
@@ -88,6 +98,7 @@ function createInitialDemoPilgrims(): PilgrimLocation[] {
       hotel: "Pullman Zamzam Makkah",
       lat: 21.41905,
       lng: 39.82562,
+      locationSource: "gps",
       accuracy: 15,
       altitude: 328,
       altitudeAccuracy: 10,
@@ -103,6 +114,7 @@ function createInitialDemoPilgrims(): PilgrimLocation[] {
       status: "normal",
       sosTriggeredAt: null,
       updatedAt: new Date(now - 4 * 60 * 1000).toISOString(),
+      familyCode: "RHMA12",
       isDemo: true,
     },
     {
@@ -114,6 +126,7 @@ function createInitialDemoPilgrims(): PilgrimLocation[] {
       hotel: "Pullman Zamzam Makkah",
       lat: 21.42275,
       lng: 39.82495,
+      locationSource: "gps",
       accuracy: 9,
       altitude: 313,
       altitudeAccuracy: 7,
@@ -129,6 +142,7 @@ function createInitialDemoPilgrims(): PilgrimLocation[] {
       status: "normal",
       sosTriggeredAt: null,
       updatedAt: new Date(now - 2 * 60 * 1000).toISOString(),
+      familyCode: "BUDI62",
       isDemo: true,
     },
   ];
@@ -151,16 +165,14 @@ function createInitialMeetingPoint(): MeetingPoint {
 
 declare global {
   // eslint-disable-next-line no-var
-  var __manasikPilgrims: Map<string, PilgrimLocation> | undefined;
+  var __manasikPilgrims: Map<string, StoredPilgrimLocation> | undefined;
   // eslint-disable-next-line no-var
   var __manasikMeetingPoint: MeetingPoint | null | undefined;
 }
 
-function getMemoryPilgrims(): Map<string, PilgrimLocation> {
+function getMemoryPilgrims(): Map<string, StoredPilgrimLocation> {
   if (!globalThis.__manasikPilgrims) {
-    globalThis.__manasikPilgrims = new Map(
-      createInitialDemoPilgrims().map((p) => [p.id, p])
-    );
+    globalThis.__manasikPilgrims = new Map<string, StoredPilgrimLocation>();
   }
   return globalThis.__manasikPilgrims;
 }
@@ -191,9 +203,47 @@ async function redisCommand<T = unknown>(args: (string | number)[]): Promise<T |
   return data.result;
 }
 
-export async function listPilgrims(groupCode?: string): Promise<PilgrimLocation[]> {
+export function stripPilgrimSecrets(p: StoredPilgrimLocation): PilgrimLocation {
+  const { pilgrimSecretHash, ...publicFields } = p;
+  void pilgrimSecretHash;
+  return publicFields;
+}
+
+export function toFamilyWatchMember(p: StoredPilgrimLocation): FamilyWatchMember {
+  return {
+    id: p.id,
+    name: p.name,
+    groupCode: p.groupCode,
+    status: p.status,
+    building: p.building,
+    zoneDetected: p.zoneDetected,
+    floor: p.floor,
+    gateOrLandmark: p.gateOrLandmark,
+    lat: p.lat,
+    lng: p.lng,
+    updatedAt: p.updatedAt,
+    locationSource: p.locationSource,
+    familyCode: p.familyCode,
+  };
+}
+
+export async function getPilgrimById(id: string): Promise<StoredPilgrimLocation | null> {
   const cfg = getRedisConfig();
-  let pilgrims: PilgrimLocation[] = [];
+  if (cfg) {
+    const raw = await redisCommand<string | null>(["HGET", PILGRIMS_KEY, id]);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as StoredPilgrimLocation;
+    } catch {
+      return null;
+    }
+  }
+  return getMemoryPilgrims().get(id) ?? null;
+}
+
+export async function listPilgrims(groupCode?: string): Promise<StoredPilgrimLocation[]> {
+  const cfg = getRedisConfig();
+  let pilgrims: StoredPilgrimLocation[] = [];
 
   if (cfg) {
     const rawMap = await redisCommand<Record<string, string> | null>([
@@ -204,27 +254,20 @@ export async function listPilgrims(groupCode?: string): Promise<PilgrimLocation[
       pilgrims = Object.values(rawMap)
         .map((v) => {
           try {
-            return JSON.parse(v) as PilgrimLocation;
+            return JSON.parse(v) as StoredPilgrimLocation;
           } catch {
             return null;
           }
         })
-        .filter((x): x is PilgrimLocation => x !== null);
+        .filter((x): x is StoredPilgrimLocation => x !== null);
     } else if (Array.isArray(rawMap)) {
       for (let i = 1; i < rawMap.length; i += 2) {
         try {
-          pilgrims.push(JSON.parse(String(rawMap[i])) as PilgrimLocation);
+          pilgrims.push(JSON.parse(String(rawMap[i])) as StoredPilgrimLocation);
         } catch {
           // ignore invalid JSON
         }
       }
-    }
-    if (pilgrims.length === 0) {
-      const seeds = createInitialDemoPilgrims();
-      for (const seed of seeds) {
-        await redisCommand(["HSET", PILGRIMS_KEY, seed.id, JSON.stringify(seed)]);
-      }
-      pilgrims = seeds;
     }
   } else {
     pilgrims = Array.from(getMemoryPilgrims().values());
@@ -247,7 +290,26 @@ export async function listPilgrims(groupCode?: string): Promise<PilgrimLocation[
   });
 }
 
-export async function upsertPilgrim(pilgrim: PilgrimLocation): Promise<PilgrimLocation> {
+export async function seedDemoPilgrims(): Promise<StoredPilgrimLocation[]> {
+  const seeds = createInitialDemoPilgrims();
+  const cfg = getRedisConfig();
+  if (cfg) {
+    for (const seed of seeds) {
+      await redisCommand(["HSET", PILGRIMS_KEY, seed.id, JSON.stringify(seed)]);
+    }
+    await redisCommand(["SET", DEMO_SEEDED_KEY, "1"]);
+  } else {
+    const map = getMemoryPilgrims();
+    for (const seed of seeds) {
+      map.set(seed.id, seed);
+    }
+  }
+  return seeds;
+}
+
+export async function upsertPilgrim(
+  pilgrim: StoredPilgrimLocation
+): Promise<StoredPilgrimLocation> {
   const cfg = getRedisConfig();
   if (cfg) {
     await redisCommand([
@@ -266,17 +328,24 @@ export async function updatePilgrimStatus(
   id: string,
   status: PilgrimLocation["status"],
   note?: string
-): Promise<PilgrimLocation | null> {
-  const existingList = await listPilgrims();
-  const target = existingList.find((p) => p.id === id);
+): Promise<StoredPilgrimLocation | null> {
+  const target = await getPilgrimById(id);
   if (!target) return null;
 
-  const updated: PilgrimLocation = {
+  const nowIso = new Date().toISOString();
+  const sosTriggeredAt =
+    status === "sos"
+      ? target.status === "sos" && target.sosTriggeredAt
+        ? target.sosTriggeredAt
+        : nowIso
+      : null;
+
+  const updated: StoredPilgrimLocation = {
     ...target,
     status,
     note: note !== undefined ? note : target.note,
-    sosTriggeredAt: status === "sos" ? new Date().toISOString() : null,
-    updatedAt: new Date().toISOString(),
+    sosTriggeredAt,
+    updatedAt: nowIso,
   };
   await upsertPilgrim(updated);
   return updated;

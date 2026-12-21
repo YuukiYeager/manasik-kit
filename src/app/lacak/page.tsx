@@ -5,17 +5,21 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   Camera,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Copy,
   ExternalLink,
   Layers,
   LocateFixed,
   Phone,
+  Plus,
   Radio,
   Send,
   Settings2,
   Users,
+  X,
 } from "lucide-react";
 import {
   BUILDING_OPTIONS,
@@ -23,7 +27,8 @@ import {
   detectZoneAndFloor,
 } from "@/lib/geo";
 import type {
-  PilgrimLocation,
+  FamilyWatchMember,
+  LocationSource,
   PilgrimStatus,
 } from "@/types/tracking";
 
@@ -34,14 +39,58 @@ interface PilgrimProfile {
   kloter: string;
   phone: string;
   hotel: string;
+  familyCode: string;
 }
 
 interface GpsReading {
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
   accuracy: number | null;
   altitude: number | null;
   altitudeAccuracy: number | null;
+  source: LocationSource;
+}
+
+function generateFamilyCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+    const arr = new Uint8Array(6);
+    crypto.getRandomValues(arr);
+    for (let i = 0; i < 6; i++) {
+      code += chars[arr[i] % chars.length];
+    }
+    return code;
+  }
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
+function getOrCreatePilgrimSecret(): string {
+  const key = "manasik_pilgrim_secret_v1";
+  try {
+    const existing = localStorage.getItem(key);
+    if (existing && existing.length >= 16) return existing;
+  } catch {}
+  let secret = "";
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    secret = Array.from(bytes)
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  } else {
+    secret = `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`.slice(
+      0,
+      32
+    );
+  }
+  try {
+    localStorage.setItem(key, secret);
+  } catch {}
+  return secret;
 }
 
 const QUICK_FLOORS = [
@@ -85,7 +134,9 @@ function LacakContent() {
     kloter: "",
     phone: "",
     hotel: "",
+    familyCode: "",
   });
+  const [pilgrimSecret, setPilgrimSecret] = useState<string>("");
 
   const [gps, setGps] = useState<GpsReading | null>(null);
   const [building, setBuilding] = useState<string>("");
@@ -105,8 +156,20 @@ function LacakContent() {
   } | null>(null);
 
   const [familyWatchOn, setFamilyWatchOn] = useState<boolean>(false);
-  const [familyMembers, setFamilyMembers] = useState<PilgrimLocation[]>([]);
+  const [familyMembers, setFamilyMembers] = useState<FamilyWatchMember[]>([]);
+  const [savedFamilyCodes, setSavedFamilyCodes] = useState<string[]>([]);
+  const [familyCodeInput, setFamilyCodeInput] = useState<string>("");
+  const [familyCodeCopied, setFamilyCodeCopied] = useState<boolean>(false);
+  const [familyError, setFamilyError] = useState<string>("");
   const autoSyncTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sendLocationRef = useRef<
+    ((targetStatus: PilgrimStatus, overrideFloor?: string) => Promise<void>) | null
+  >(null);
+  const statusRef = useRef<PilgrimStatus>(status);
+
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   useEffect(() => {
     let baseProfile: PilgrimProfile = {
@@ -116,11 +179,32 @@ function LacakContent() {
       kloter: "",
       phone: "",
       hotel: "",
+      familyCode: generateFamilyCode(),
     };
     try {
       const saved = localStorage.getItem("manasik_pilgrim_profile");
-      if (saved) baseProfile = { ...baseProfile, ...JSON.parse(saved) };
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<PilgrimProfile>;
+        baseProfile = {
+          ...baseProfile,
+          ...parsed,
+          familyCode:
+            parsed.familyCode && parsed.familyCode.length === 6
+              ? parsed.familyCode.toUpperCase()
+              : generateFamilyCode(),
+        };
+      }
+      localStorage.setItem(
+        "manasik_pilgrim_profile",
+        JSON.stringify(baseProfile)
+      );
+      const savedCodes = localStorage.getItem("manasik_family_codes_v1");
+      if (savedCodes) {
+        const arr = JSON.parse(savedCodes);
+        if (Array.isArray(arr)) setSavedFamilyCodes(arr);
+      }
     } catch {}
+    setPilgrimSecret(getOrCreatePilgrimSecret());
 
     const qrGroup = searchParams.get("group");
     const qrHotel = searchParams.get("hotel");
@@ -188,7 +272,7 @@ function LacakContent() {
     });
   };
 
-  // Automatically obtain GPS, falling back smoothly to network /api/location so SOS never fails!
+  // Automatically obtain GPS, falling back to network /api/location, otherwise manual mode (NO fake Ka'bah coordinates)
   const acquireBestLocation = useCallback(async (): Promise<GpsReading> => {
     if (typeof navigator !== "undefined" && navigator.geolocation) {
       const gpsResult = await new Promise<GpsReading | null>((resolve) => {
@@ -200,6 +284,7 @@ function LacakContent() {
               accuracy: pos.coords.accuracy ?? null,
               altitude: pos.coords.altitude ?? null,
               altitudeAccuracy: pos.coords.altitudeAccuracy ?? null,
+              source: "gps",
             }),
           () => resolve(null),
           { enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 }
@@ -211,7 +296,7 @@ function LacakContent() {
       }
     }
 
-    // Fallback to Vercel IP geolocation so SOS STILL sends even if GPS permission denied
+    // Fallback to IP geolocation (marked explicitly as locationSource: "ip")
     try {
       const res = await fetch("/api/location", { cache: "no-store" });
       if (res.ok) {
@@ -223,6 +308,7 @@ function LacakContent() {
             accuracy: 500,
             altitude: null,
             altitudeAccuracy: null,
+            source: "ip",
           };
           setGps(fallbackReading);
           return fallbackReading;
@@ -230,16 +316,17 @@ function LacakContent() {
       }
     } catch {}
 
-    // Final fallback (Masjidil Haram)
-    const defaultReading: GpsReading = {
-      lat: 21.4225,
-      lng: 39.8262,
+    // Neither GPS nor IP location succeeded: send null coordinates with manual flag
+    const manualReading: GpsReading = {
+      lat: null,
+      lng: null,
       accuracy: null,
-      altitude: 295,
+      altitude: null,
       altitudeAccuracy: null,
+      source: "manual",
     };
-    setGps(defaultReading);
-    return defaultReading;
+    setGps(manualReading);
+    return manualReading;
   }, []);
 
   const sendLocation = useCallback(
@@ -248,18 +335,24 @@ function LacakContent() {
       setSending(true);
       try {
         const reading = await acquireBestLocation();
-        const detected = detectZoneAndFloor(
-          reading.lat,
-          reading.lng,
-          reading.altitude
-        );
+        const hasCoords = reading.lat !== null && reading.lng !== null;
+        const detected = hasCoords
+          ? detectZoneAndFloor(reading.lat!, reading.lng!, reading.altitude)
+          : {
+              zoneName: building || "Lokasi Manual (GPS Nonaktif)",
+              estimatedFloor: null as string | null,
+            };
         const chosenFloor = overrideFloor || floor;
+        const activeSecret = pilgrimSecret || getOrCreatePilgrimSecret();
+        if (!pilgrimSecret) setPilgrimSecret(activeSecret);
 
         const res = await fetch("/api/tracking", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             id: profile.id || undefined,
+            pilgrimSecret: activeSecret,
+            familyCode: profile.familyCode || undefined,
             name: safeName,
             groupCode: profile.groupCode || "KLOTER-12",
             kloter: profile.kloter,
@@ -267,6 +360,7 @@ function LacakContent() {
             hotel: profile.hotel,
             lat: reading.lat,
             lng: reading.lng,
+            locationSource: reading.source,
             accuracy: reading.accuracy,
             altitude: reading.altitude,
             altitudeAccuracy: reading.altitudeAccuracy,
@@ -284,25 +378,35 @@ function LacakContent() {
         if (!res.ok) throw new Error(data.error || "Gagal mengirim lokasi.");
 
         setStatus(targetStatus);
+        const gpsWarning =
+          reading.source === "manual"
+            ? " ⚠️ GPS tidak aktif/terdeteksi — silakan nyalakan GPS atau isi Gedung & Nomor Pintu secara manual di bawah."
+            : reading.source === "ip"
+              ? " (Koordinat menggunakan perkiraan jaringan/IP — aktifkan GPS untuk lokasi lebih akurat.)"
+              : "";
+        if (reading.source === "manual") {
+          setShowAdvanced(true);
+        }
+
         if (targetStatus === "sos") {
           if (typeof navigator !== "undefined" && "vibrate" in navigator) {
             navigator.vibrate([200, 100, 200]);
           }
           setFeedback({
             type: "sos",
-            message: `SINYAL SOS TERKIRIM (${safeName})! Admin sudah menerima lokasi & lantai Anda (${chosenFloor}). Tetap tenang di tempat ya.`,
+            message: `SINYAL SOS TERKIRIM (${safeName})! Pembimbing sudah menerima laporan & lantai Anda (${chosenFloor}). Tetap tenang di tempat ya.${gpsWarning}`,
           });
         } else if (targetStatus === "assistance") {
           setFeedback({
             type: "sos",
-            message: `PERMINTAAN BANTUAN KURSI RODA / KELELAHAN TERKIRIM (${safeName} — ${chosenFloor}). Pembimbing akan segera menghampiri Anda.`,
+            message: `PERMINTAAN BANTUAN KURSI RODA / KELELAHAN TERKIRIM (${safeName} — ${chosenFloor}). Pembimbing akan segera menghampiri Anda.${gpsWarning}`,
           });
         } else {
           setFeedback({
-            type: "success",
+            type: reading.source === "manual" ? "error" : "success",
             message: `Lokasi Aman terkirim pukul ${new Date().toLocaleTimeString(
               "id-ID"
-            )} (${chosenFloor}).`,
+            )} (${chosenFloor}).${gpsWarning}`,
           });
         }
       } catch (err) {
@@ -325,31 +429,76 @@ function LacakContent() {
       gateOrLandmark,
       note,
       photoDataUrl,
+      pilgrimSecret,
       profile,
     ]
   );
 
   useEffect(() => {
+    sendLocationRef.current = sendLocation;
+  }, [sendLocation]);
+
+  useEffect(() => {
     if (!autoSync) {
       if (autoSyncTimerRef.current) clearInterval(autoSyncTimerRef.current);
+      autoSyncTimerRef.current = null;
       return;
     }
     autoSyncTimerRef.current = setInterval(() => {
-      void sendLocation(status);
+      if (sendLocationRef.current) {
+        void sendLocationRef.current(statusRef.current);
+      }
     }, 15000);
     return () => {
       if (autoSyncTimerRef.current) clearInterval(autoSyncTimerRef.current);
+      autoSyncTimerRef.current = null;
     };
-  }, [autoSync, sendLocation, status]);
+  }, [autoSync]);
+
+  const addFamilyCode = () => {
+    const clean = familyCodeInput
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 6);
+    if (clean.length !== 6) {
+      setFamilyError("Masukkan 6 karakter kode keluarga (huruf/angka).");
+      return;
+    }
+    setFamilyError("");
+    setSavedFamilyCodes((prev) => {
+      if (prev.includes(clean)) return prev;
+      const next = [...prev, clean].slice(0, 10);
+      try {
+        localStorage.setItem("manasik_family_codes_v1", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    setFamilyCodeInput("");
+    setFamilyWatchOn(true);
+  };
+
+  const removeFamilyCode = (code: string) => {
+    setSavedFamilyCodes((prev) => {
+      const next = prev.filter((c) => c !== code);
+      try {
+        localStorage.setItem("manasik_family_codes_v1", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   useEffect(() => {
-    if (!familyWatchOn || !profile.groupCode.trim()) return;
+    if (!familyWatchOn || savedFamilyCodes.length === 0) {
+      setFamilyMembers([]);
+      return;
+    }
     let active = true;
     const loadFamily = async () => {
       try {
         const res = await fetch(
-          `/api/tracking?groupCode=${encodeURIComponent(
-            profile.groupCode.trim()
+          `/api/tracking?watchMode=family&familyCodes=${encodeURIComponent(
+            savedFamilyCodes.join(",")
           )}`,
           { cache: "no-store" }
         );
@@ -365,7 +514,7 @@ function LacakContent() {
       active = false;
       clearInterval(timer);
     };
-  }, [familyWatchOn, profile.groupCode]);
+  }, [familyWatchOn, savedFamilyCodes]);
 
   return (
     <div className="space-y-5 max-w-3xl mx-auto">
@@ -679,6 +828,7 @@ function LacakContent() {
                     accuracy: 8,
                     altitude: 304,
                     altitudeAccuracy: 5,
+                    source: "gps",
                   });
                   setBuilding("Masjidil Haram");
                   setFeedback({
@@ -697,7 +847,7 @@ function LacakContent() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[#17231e] flex items-center gap-1.5">
                   <Users className="w-4 h-4 text-[#0b4f3a]" />
-                  Pantau Keluarga / Pasangan ({profile.groupCode})
+                  Pantau Keluarga / Pasangan
                 </span>
                 <button
                   type="button"
@@ -712,39 +862,155 @@ function LacakContent() {
                 </button>
               </div>
 
-              {familyWatchOn ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {familyMembers.map((m) => (
-                    <div
-                      key={m.id}
-                      className="rounded-xl border border-[#e5e0d5] bg-[#faf8f3] p-3 space-y-1 text-xs"
+              {/* Own 6-char shareable code */}
+              {profile.familyCode ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50/70 border border-emerald-200 px-3 py-2 text-xs">
+                  <span>
+                    Kode Keluarga Anda:{" "}
+                    <strong className="font-mono tracking-wider text-[#0b4f3a] text-sm">
+                      {profile.familyCode}
+                    </strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(profile.familyCode).catch(() => {});
+                      setFamilyCodeCopied(true);
+                      setTimeout(() => setFamilyCodeCopied(false), 1800);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-[#0b4f3a] font-bold cursor-pointer"
+                  >
+                    {familyCodeCopied ? (
+                      <Check className="w-3 h-3" />
+                    ) : (
+                      <Copy className="w-3 h-3" />
+                    )}
+                    {familyCodeCopied ? "Tersalin" : "Salin Kode"}
+                  </button>
+                </div>
+              ) : null}
+
+              {/* Add family code input */}
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={familyCodeInput}
+                  onChange={(e) =>
+                    setFamilyCodeInput(
+                      e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "")
+                    )
+                  }
+                  placeholder="Kode 6 karakter pasangan/keluarga"
+                  className="flex-1 px-3 py-2 rounded-xl border border-[#e5e0d5] bg-[#faf8f3] text-xs font-mono uppercase tracking-wider"
+                />
+                <button
+                  type="button"
+                  onClick={addFamilyCode}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#0b4f3a] text-white text-xs font-bold cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Tambah
+                </button>
+              </div>
+              {familyError ? (
+                <p className="text-[11px] font-semibold text-red-600">
+                  {familyError}
+                </p>
+              ) : null}
+
+              {savedFamilyCodes.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {savedFamilyCodes.map((code) => (
+                    <span
+                      key={code}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#faf8f3] border border-[#e5e0d5] text-[11px] font-mono font-bold text-[#17231e]"
                     >
-                      <div className="flex justify-between font-bold">
-                        <span>{m.name}</span>
-                        <span
-                          className={
-                            m.status === "sos"
-                              ? "text-red-600"
-                              : "text-emerald-700"
-                          }
-                        >
-                          {m.status === "sos" ? "SOS" : "Aman"}
-                        </span>
-                      </div>
-                      <p className="text-[#0b4f3a] font-semibold">
-                        {m.building} • {m.floor}
-                      </p>
-                      <a
-                        href={`https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-bold text-[#0b4f3a] underline"
+                      {code}
+                      <button
+                        type="button"
+                        onClick={() => removeFamilyCode(code)}
+                        aria-label={`Hapus kode ${code}`}
+                        className="text-[#52635c] hover:text-red-600 cursor-pointer"
                       >
-                        <ExternalLink className="w-3 h-3" /> Rute Maps
-                      </a>
-                    </div>
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
                   ))}
                 </div>
+              ) : null}
+
+              {familyWatchOn ? (
+                savedFamilyCodes.length === 0 ? (
+                  <p className="text-xs text-[#52635c] bg-[#faf8f3] border border-[#e5e0d5] rounded-xl p-3">
+                    Masukkan kode keluarga 6 karakter milik pasangan/keluarga
+                    Anda untuk mulai memantau.
+                  </p>
+                ) : familyMembers.length === 0 ? (
+                  <p className="text-xs text-[#52635c] bg-[#faf8f3] border border-[#e5e0d5] rounded-xl p-3">
+                    Belum ada anggota keluarga yang terhubung / mengirim lokasi
+                    dengan kode tersebut. Minta keluarga menekan &ldquo;Kirim
+                    Lokasi Aman&rdquo; di HP mereka terlebih dahulu.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {familyMembers.map((m) => (
+                      <div
+                        key={m.id}
+                        className="rounded-xl border border-[#e5e0d5] bg-[#faf8f3] p-3 space-y-1 text-xs"
+                      >
+                        <div className="flex justify-between gap-2 font-bold">
+                          <span className="truncate">{m.name}</span>
+                          <span
+                            className={
+                              m.status === "sos"
+                                ? "text-red-600 shrink-0"
+                                : m.status === "assistance"
+                                  ? "text-orange-600 shrink-0"
+                                  : "text-emerald-700 shrink-0"
+                            }
+                          >
+                            {m.status === "sos"
+                              ? "SOS"
+                              : m.status === "assistance"
+                                ? "Bantuan"
+                                : "Aman"}
+                          </span>
+                        </div>
+                        <p className="text-[#0b4f3a] font-semibold">
+                          {m.building} • {m.floor}
+                        </p>
+                        {m.gateOrLandmark ? (
+                          <p className="text-[11px] text-[#52635c]">
+                            Patokan: {m.gateOrLandmark}
+                          </p>
+                        ) : null}
+                        {m.locationSource && m.locationSource !== "gps" ? (
+                          <p className="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded inline-block">
+                            {m.locationSource === "manual"
+                              ? "GPS Nonaktif / Lokasi Manual"
+                              : "Perkiraan Lokasi IP"}
+                          </p>
+                        ) : null}
+                        <div>
+                          {m.lat !== null && m.lng !== null ? (
+                            <a
+                              href={`https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-bold text-[#0b4f3a] underline"
+                            >
+                              <ExternalLink className="w-3 h-3" /> Rute Maps
+                            </a>
+                          ) : (
+                            <span className="text-[11px] text-[#52635c]">
+                              Tanpa koordinat GPS
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )
               ) : null}
             </div>
           </div>
