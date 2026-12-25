@@ -10,6 +10,8 @@ interface AdminTrackingMapProps {
   meetingPoint: MeetingPoint | null;
   selectedPilgrimId: string | null;
   onSelectPilgrim: (id: string) => void;
+  unreadByPilgrimId?: Record<string, number>;
+  onOpenChat?: (id: string) => void;
 }
 
 function escapeHtml(text: string): string {
@@ -75,6 +77,8 @@ export default function AdminTrackingMap({
   meetingPoint,
   selectedPilgrimId,
   onSelectPilgrim,
+  unreadByPilgrimId,
+  onOpenChat,
 }: AdminTrackingMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -155,23 +159,39 @@ export default function AdminTrackingMap({
             }</div>`
           : "";
 
+      const unreadCount = unreadByPilgrimId?.[p.id] ?? 0;
+      const unreadBadge =
+        unreadCount > 0
+          ? `<div style="background:#dc2626;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:9999px;display:inline-block;margin-bottom:5px;">💬 ${unreadCount} pesan baru</div>`
+          : "";
+
       marker.bindPopup(`
         <div style="min-width:230px;font-family:sans-serif;line-height:1.45;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
             <strong style="font-size:14px;">${escapeHtml(p.name)}</strong>
             ${statusBadge}
           </div>
+          ${unreadBadge}
           ${sourceWarning}
           <div style="font-size:12px;"><strong>Gedung:</strong> ${escapeHtml(p.building)}</div>
           <div style="font-size:12px;color:#0b4f3a;"><strong>Lantai:</strong> ${escapeHtml(p.floor)}</div>
           ${p.gateOrLandmark ? `<div style="font-size:12px;"><strong>Pintu/Patokan:</strong> ${escapeHtml(p.gateOrLandmark)}</div>` : ""}
           ${p.altitude != null ? `<div style="font-size:11px;color:#555;">Elevasi GPS: ${Math.round(p.altitude)} m mdpl ${p.accuracy ? `(±${Math.round(p.accuracy)}m)` : ""}</div>` : ""}
           ${p.note ? `<div style="font-size:11px;color:#333;margin-top:4px;background:#faf8f3;padding:5px;border-radius:6px;">"${escapeHtml(p.note)}"</div>` : ""}
-          <div style="margin-top:8px;">
-            <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#0b4f3a;color:#fff;text-decoration:none;font-size:11px;font-weight:700;padding:5px 10px;border-radius:8px;">Buka Rute Google Maps →</a>
+          <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;">
+            <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#0b4f3a;color:#fff;text-decoration:none;font-size:11px;font-weight:700;padding:5px 10px;border-radius:8px;">Rute Maps →</a>
+            <button type="button" data-chat-pilgrim-id="${escapeHtml(p.id)}" style="display:inline-block;background:#c89b3c;color:#17231e;border:none;font-size:11px;font-weight:700;padding:5px 10px;border-radius:8px;cursor:pointer;">💬 Chat Jamaah</button>
           </div>
         </div>
       `);
+
+      marker.on("popupopen", (ev) => {
+        const el = ev.popup.getElement();
+        const btn = el?.querySelector<HTMLButtonElement>("[data-chat-pilgrim-id]");
+        if (btn && onOpenChat) {
+          btn.onclick = () => onOpenChat(p.id);
+        }
+      });
 
       marker.on("click", () => onSelectPilgrim(p.id));
       marker.addTo(group);
@@ -204,7 +224,7 @@ export default function AdminTrackingMap({
       });
       hasFittedRef.current = true;
     }
-  }, [pilgrims, meetingPoint, selectedPilgrimId, onSelectPilgrim]);
+  }, [pilgrims, meetingPoint, selectedPilgrimId, onSelectPilgrim, unreadByPilgrimId, onOpenChat]);
 
   return (
     <div

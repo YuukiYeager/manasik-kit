@@ -5,6 +5,7 @@ import {
   isMuthawwifAuthorized,
   verifyPilgrimSecret,
 } from "@/lib/admin-auth";
+import { clearThread } from "@/lib/chat-store";
 import { detectZoneAndFloor } from "@/lib/geo";
 import {
   deletePilgrim,
@@ -392,6 +393,7 @@ export async function PATCH(request: NextRequest) {
 
     if (body.action === "delete") {
       await deletePilgrim(id);
+      await clearThread(id);
       metric("tracking.pilgrim_deleted", 1, { outcome: "success" });
       return NextResponse.json({ ok: true, deletedId: id });
     }

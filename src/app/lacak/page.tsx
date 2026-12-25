@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Layers,
   LocateFixed,
+  MessageCircle,
   Phone,
   Plus,
   Radio,
@@ -21,6 +22,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import PilgrimChatDrawer from "@/components/PilgrimChatDrawer";
 import {
   BUILDING_OPTIONS,
   COMMON_GATES,
@@ -161,9 +163,17 @@ function LacakContent() {
   const [familyCodeInput, setFamilyCodeInput] = useState<string>("");
   const [familyCodeCopied, setFamilyCodeCopied] = useState<boolean>(false);
   const [familyError, setFamilyError] = useState<string>("");
+  const [chatOpen, setChatOpen] = useState<boolean>(false);
+  const [chatUnread, setChatUnread] = useState<number>(0);
+  const autoOpenedOpeningSentRef = useRef<boolean>(false);
   const autoSyncTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const sendLocationRef = useRef<
-    ((targetStatus: PilgrimStatus, overrideFloor?: string) => Promise<void>) | null
+    | ((
+        targetStatus: PilgrimStatus,
+        overrideFloor?: string,
+        isAutoSync?: boolean
+      ) => Promise<void>)
+    | null
   >(null);
   const statusRef = useRef<PilgrimStatus>(status);
 
@@ -330,7 +340,11 @@ function LacakContent() {
   }, []);
 
   const sendLocation = useCallback(
-    async (targetStatus: PilgrimStatus, overrideFloor?: string) => {
+    async (
+      targetStatus: PilgrimStatus,
+      overrideFloor?: string,
+      isAutoSync = false
+    ) => {
       const safeName = profile.name.trim() || "Jamaah Tanpa Nama";
       setSending(true);
       try {
@@ -409,6 +423,62 @@ function LacakContent() {
             )} (${chosenFloor}).${gpsWarning}`,
           });
         }
+
+        // Auto-open chat drawer on explicit SOS or wheelchair/fatigue press (not background autoSync)
+        if (
+          !isAutoSync &&
+          (targetStatus === "sos" || targetStatus === "assistance") &&
+          profile.id
+        ) {
+          setChatOpen(true);
+          if (!autoOpenedOpeningSentRef.current) {
+            autoOpenedOpeningSentRef.current = true;
+            try {
+              const checkRes = await fetch(
+                `/api/chat?pilgrimId=${encodeURIComponent(profile.id)}`,
+                {
+                  headers: { "x-pilgrim-secret": activeSecret },
+                  cache: "no-store",
+                }
+              );
+              const checkData = checkRes.ok ? await checkRes.json() : null;
+              const existingMsgs = Array.isArray(checkData?.messages)
+                ? checkData.messages
+                : [];
+              if (existingMsgs.length === 0) {
+                const openingText =
+                  targetStatus === "sos"
+                    ? `Saya tersesat dan membutuhkan bantuan segera (${chosenFloor}${
+                        gateOrLandmark ? ` • ${gateOrLandmark}` : ""
+                      }).`
+                    : `Saya membutuhkan bantuan kursi roda / kelelahan (${chosenFloor}${
+                        gateOrLandmark ? ` • ${gateOrLandmark}` : ""
+                      }).`;
+                await fetch("/api/chat", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    pilgrimId: profile.id,
+                    pilgrimSecret: activeSecret,
+                    senderRole: "pilgrim",
+                    senderName: safeName,
+                    text: openingText,
+                    kind: "quick_reply",
+                    location: hasCoords
+                      ? {
+                          lat: reading.lat!,
+                          lng: reading.lng!,
+                          label: gateOrLandmark || building || chosenFloor,
+                        }
+                      : undefined,
+                  }),
+                });
+              }
+            } catch {
+              // ignore opening chat error so SOS flow never fails
+            }
+          }
+        }
       } catch (err) {
         setFeedback({
           type: "error",
@@ -446,7 +516,7 @@ function LacakContent() {
     }
     autoSyncTimerRef.current = setInterval(() => {
       if (sendLocationRef.current) {
-        void sendLocationRef.current(statusRef.current);
+        void sendLocationRef.current(statusRef.current, undefined, true);
       }
     }, 15000);
     return () => {
@@ -518,15 +588,31 @@ function LacakContent() {
 
   return (
     <div className="space-y-5 max-w-3xl mx-auto">
-      <div>
-        <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
-          <Radio className="w-6 h-6 text-red-600" />
-          SOS &amp; Lacak Cepat Jamaah
-        </h1>
-        <p className="text-xs sm:text-sm text-[#52635c]">
-          Cukup isi <strong>Nama</strong> lalu tekan tombol merah besar — GPS
-          &amp; ketinggian lantai otomatis terkirim ke Muthawwif / Pembimbing.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-[#17231e] flex items-center gap-2">
+            <Radio className="w-6 h-6 text-red-600" />
+            SOS &amp; Lacak Cepat Jamaah
+          </h1>
+          <p className="text-xs sm:text-sm text-[#52635c]">
+            Cukup isi <strong>Nama</strong> lalu tekan tombol merah besar — GPS
+            &amp; ketinggian lantai otomatis terkirim ke Muthawwif / Pembimbing.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setChatOpen(true)}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#0b4f3a] hover:bg-[#0f6b4e] text-white font-bold text-sm shadow-sm cursor-pointer shrink-0 min-h-[44px]"
+        >
+          <MessageCircle className="w-4 h-4 shrink-0" />
+          <span>Chat Muthawwif</span>
+          {chatUnread > 0 ? (
+            <span className="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full bg-red-600 text-white text-xs font-extrabold">
+              {chatUnread}
+            </span>
+          ) : null}
+        </button>
       </div>
 
       {/* ULTRA-SIMPLE 1-TAP SOS CARD */}
@@ -1016,6 +1102,19 @@ function LacakContent() {
           </div>
         ) : null}
       </div>
+
+      <PilgrimChatDrawer
+        pilgrimId={profile.id}
+        pilgrimSecret={pilgrimSecret}
+        pilgrimName={profile.name}
+        open={chatOpen}
+        onOpenChange={setChatOpen}
+        onAcquireLocation={acquireBestLocation}
+        currentFloor={floor}
+        currentBuilding={building}
+        currentGate={gateOrLandmark}
+        onUnreadChange={setChatUnread}
+      />
     </div>
   );
 }

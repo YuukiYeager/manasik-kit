@@ -35,8 +35,11 @@ import {
   VolumeX,
   WifiOff,
 } from "lucide-react";
+import MuthawwifChatModal from "@/components/MuthawwifChatModal";
 import QrCodeBox from "@/components/QrCodeBox";
+import { playChatNotificationChime } from "@/lib/chat-notify";
 import { formatDistance, haversineDistanceMeters } from "@/lib/geo";
+import type { ChatThreadSummary } from "@/types/chat";
 import type { PilgrimLocation, TrackingSnapshot } from "@/types/tracking";
 import type { GroupAnnouncement } from "@/lib/announcements-store";
 
@@ -139,13 +142,24 @@ export default function AdminPage() {
   const [loading, setLoading] = useState<boolean>(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<
-    "all" | "sos" | "warn" | "normal"
+    "all" | "sos" | "warn" | "chat" | "normal"
   >("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [photoModal, setPhotoModal] = useState<{
     name: string;
     src: string;
   } | null>(null);
+
+  // Two-Way SOS Chat State
+  const [chatThreads, setChatThreads] = useState<
+    Record<string, ChatThreadSummary>
+  >({});
+  const [totalUnreadChats, setTotalUnreadChats] = useState<number>(0);
+  const [activeChatPilgrimId, setActiveChatPilgrimId] = useState<string | null>(
+    null
+  );
+  const [chatAlertMuted, setChatAlertMuted] = useState<boolean>(false);
+  const prevTotalUnreadRef = useRef<number | null>(null);
 
   // Admin Alarm Audio
   const [alarmEnabled, setAlarmEnabled] = useState<boolean>(true);
@@ -346,9 +360,10 @@ export default function AdminPage() {
   const fetchSnapshot = useCallback(async () => {
     setLoading(true);
     try {
-      const [trackRes, annRes] = await Promise.all([
+      const [trackRes, annRes, chatRes] = await Promise.all([
         fetch("/api/tracking", { cache: "no-store" }),
         fetch("/api/announcements", { cache: "no-store" }),
+        fetch("/api/chat", { cache: "no-store" }),
       ]);
 
       if (trackRes.ok) {
@@ -379,10 +394,33 @@ export default function AdminPage() {
         const annData = await annRes.json();
         setAnnouncements(annData.announcements || []);
       }
+
+      if (chatRes.ok) {
+        const chatData = (await chatRes.json()) as {
+          threads?: ChatThreadSummary[];
+          totalUnreadByMuthawwif?: number;
+        };
+        const threadMap: Record<string, ChatThreadSummary> = {};
+        for (const t of chatData.threads || []) {
+          threadMap[t.pilgrimId] = t;
+        }
+        setChatThreads(threadMap);
+        const nextTotalUnread = chatData.totalUnreadByMuthawwif ?? 0;
+        setTotalUnreadChats(nextTotalUnread);
+
+        if (
+          prevTotalUnreadRef.current !== null &&
+          nextTotalUnread > prevTotalUnreadRef.current &&
+          !chatAlertMuted
+        ) {
+          playChatNotificationChime("muthawwif");
+        }
+        prevTotalUnreadRef.current = nextTotalUnread;
+      }
     } finally {
       setLoading(false);
     }
-  }, [alarmEnabled]);
+  }, [alarmEnabled, chatAlertMuted]);
 
   useEffect(() => {
     if (!authenticated) return;
@@ -617,25 +655,49 @@ export default function AdminPage() {
   const warnPilgrims = pilgrims.filter(
     (p) => isLowBattery(p) || isStaleSignal(p) || isOutsideGeofence(p)
   );
+  const chatPilgrims = pilgrims.filter((p) => Boolean(chatThreads[p.id]));
+  const unreadByPilgrimId: Record<string, number> = {};
+  for (const [pid, thread] of Object.entries(chatThreads)) {
+    if (thread.unreadByMuthawwif > 0) {
+      unreadByPilgrimId[pid] = thread.unreadByMuthawwif;
+    }
+  }
 
-  const filteredPilgrims = pilgrims.filter((p) => {
-    if (statusFilter === "sos" && p.status !== "sos") return false;
-    if (
-      statusFilter === "warn" &&
-      !(isLowBattery(p) || isStaleSignal(p) || isOutsideGeofence(p))
-    )
-      return false;
-    if (statusFilter === "normal" && p.status === "sos") return false;
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      p.name.toLowerCase().includes(q) ||
-      p.groupCode.toLowerCase().includes(q) ||
-      p.building.toLowerCase().includes(q) ||
-      p.floor.toLowerCase().includes(q) ||
-      (p.gateOrLandmark || "").toLowerCase().includes(q)
-    );
-  });
+  const filteredPilgrims = pilgrims
+    .filter((p) => {
+      if (statusFilter === "sos" && p.status !== "sos") return false;
+      if (
+        statusFilter === "warn" &&
+        !(isLowBattery(p) || isStaleSignal(p) || isOutsideGeofence(p))
+      )
+        return false;
+      if (statusFilter === "chat" && !chatThreads[p.id]) return false;
+      if (statusFilter === "normal" && p.status === "sos") return false;
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.groupCode.toLowerCase().includes(q) ||
+        p.building.toLowerCase().includes(q) ||
+        p.floor.toLowerCase().includes(q) ||
+        (p.gateOrLandmark || "").toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => {
+      if (statusFilter === "chat") {
+        const aUnread = chatThreads[a.id]?.unreadByMuthawwif ?? 0;
+        const bUnread = chatThreads[b.id]?.unreadByMuthawwif ?? 0;
+        if ((aUnread > 0) !== (bUnread > 0)) return bUnread > 0 ? 1 : -1;
+        const aTime = new Date(chatThreads[a.id]?.lastMessageAt || 0).getTime();
+        const bTime = new Date(chatThreads[b.id]?.lastMessageAt || 0).getTime();
+        return bTime - aTime;
+      }
+      return 0;
+    });
+
+  const activeChatPilgrim = activeChatPilgrimId
+    ? pilgrims.find((p) => p.id === activeChatPilgrimId) ?? null
+    : null;
 
   return (
     <div className="space-y-6">
@@ -653,6 +715,38 @@ export default function AdminPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setStatusFilter("chat")}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+              totalUnreadChats > 0
+                ? "bg-red-600 text-white border-red-600"
+                : "bg-white text-[#0b4f3a] border-[#e5e0d5] hover:border-[#0b4f3a]"
+            }`}
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>
+              Chat: {totalUnreadChats > 0 ? `${totalUnreadChats} baru` : "0 baru"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setChatAlertMuted((m) => !m)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+              !chatAlertMuted
+                ? "bg-emerald-50 text-[#0b4f3a] border-emerald-200"
+                : "bg-white text-[#52635c] border-[#e5e0d5]"
+            }`}
+          >
+            {!chatAlertMuted ? (
+              <Volume2 className="w-4 h-4" />
+            ) : (
+              <VolumeX className="w-4 h-4" />
+            )}
+            <span>Suara Chat: {!chatAlertMuted ? "ON" : "OFF"}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -1316,6 +1410,8 @@ export default function AdminPage() {
           meetingPoint={snapshot?.meetingPoint ?? null}
           selectedPilgrimId={selectedId}
           onSelectPilgrim={(id) => setSelectedId(id)}
+          unreadByPilgrimId={unreadByPilgrimId}
+          onOpenChat={(id) => setActiveChatPilgrimId(id)}
         />
       </div>
 
@@ -1339,6 +1435,12 @@ export default function AdminPage() {
               { id: "sos", label: `SOS (${sosPilgrims.length})` },
               { id: "warn", label: `Peringatan (${warnPilgrims.length})` },
               {
+                id: "chat",
+                label: `Ada Chat / Unread (${chatPilgrims.length}${
+                  totalUnreadChats > 0 ? ` • ${totalUnreadChats}` : ""
+                })`,
+              },
+              {
                 id: "normal",
                 label: `Aman (${pilgrims.length - sosPilgrims.length})`,
               },
@@ -1347,7 +1449,9 @@ export default function AdminPage() {
                 key={f.id}
                 type="button"
                 onClick={() =>
-                  setStatusFilter(f.id as "all" | "sos" | "warn" | "normal")
+                  setStatusFilter(
+                    f.id as "all" | "sos" | "warn" | "chat" | "normal"
+                  )
                 }
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
                   statusFilter === f.id
@@ -1394,6 +1498,8 @@ export default function AdminPage() {
               ? `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`
               : null;
             const waPhone = (p.phone || "").replace(/[^0-9]/g, "");
+            const thread = chatThreads[p.id];
+            const unreadCount = thread?.unreadByMuthawwif ?? 0;
 
             return (
               <div
@@ -1415,6 +1521,11 @@ export default function AdminPage() {
                       <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#faf8f3] border border-[#e5e0d5]">
                         {p.groupCode}
                       </span>
+                      {unreadCount > 0 ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-red-600 text-white">
+                          <MessageCircle className="w-3 h-3" /> {unreadCount} pesan baru
+                        </span>
+                      ) : null}
                       {p.locationSource && p.locationSource !== "gps" ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
                           <AlertTriangle className="w-3 h-3" />{" "}
@@ -1527,6 +1638,16 @@ export default function AdminPage() {
                       &ldquo;{p.note}&rdquo;
                     </p>
                   ) : null}
+                  {thread ? (
+                    <p className="bg-emerald-50/70 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-[11px] text-[#0b4f3a] truncate">
+                      <strong>
+                        {thread.lastSenderRole === "muthawwif"
+                          ? "Chat Anda:"
+                          : "Chat Jamaah:"}
+                      </strong>{" "}
+                      {thread.lastMessageText}
+                    </p>
+                  ) : null}
                 </div>
 
                 {p.photoDataUrl ? (
@@ -1550,6 +1671,21 @@ export default function AdminPage() {
                 ) : null}
 
                 <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveChatPilgrimId(p.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                      unreadCount > 0
+                        ? "bg-red-600 hover:bg-red-700 text-white"
+                        : "bg-[#c89b3c] hover:bg-[#b88d32] text-[#17231e]"
+                    }`}
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>
+                      Chat Jamaah{unreadCount > 0 ? ` (${unreadCount})` : ""}
+                    </span>
+                  </button>
+
                   {hasCoords && mapsUrl ? (
                     <>
                       <button
@@ -1625,6 +1761,16 @@ export default function AdminPage() {
         </div>
         )}
       </div>
+
+      {/* Two-Way Muthawwif Chat Modal */}
+      {activeChatPilgrim ? (
+        <MuthawwifChatModal
+          pilgrim={activeChatPilgrim}
+          meetingPoint={snapshot?.meetingPoint ?? null}
+          onClose={() => setActiveChatPilgrimId(null)}
+          onActivity={() => void fetchSnapshot()}
+        />
+      ) : null}
 
       {/* Photo Preview Modal */}
       {photoModal ? (
